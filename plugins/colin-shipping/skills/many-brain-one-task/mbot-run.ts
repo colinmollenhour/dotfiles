@@ -1479,7 +1479,9 @@ async function launchSlotInner(
     const inputPath = outPath + ".agy-input.jsonl"
     writeFileSync(inputPath, JSON.stringify({
       event: "user",
-      message: { content: [{ type: "text", text: readFileSync(promptPath, "utf8") }] },
+      // The footer matters: without it, agy's plan mode can answer with "I created an
+      // implementation plan" instead of putting the review in its final message.
+      message: { content: [{ type: "text", text: `${readFileSync(promptPath, "utf8").trim()}\n\n${HARNESS_FOOTER}` }] },
     }) + "\n")
     const args = [
       "--model", actualModel,
