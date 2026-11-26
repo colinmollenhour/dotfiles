@@ -13,6 +13,10 @@ import {
 } from "./mbot-paths.ts"
 import { collectCandidates, parseIssueBlocks } from "./mbot-candidates.ts"
 import {
+  agyCostUsd,
+  agyEffort,
+  agyModelName,
+  parseAgyStream,
   isAttachConnectFailure,
   isRich,
   loadUltraReviewIdentity,
@@ -926,6 +930,111 @@ setTimeout(() => {
       server.stop(true)
     }
   })
+
+  async function runAgySlot(name: string, script: string, slotExtra: Record<string, unknown> = {}) {
+    const runDir = join(TMP, name)
+    const binDir = join(runDir, "bin")
+    mkdirSync(join(runDir, "prompts"), { recursive: true })
+    mkdirSync(binDir, { recursive: true })
+    writeFileSync(join(runDir, "prompts", "p.md"), "Review this \"diff\".\nSecond line.\n")
+    const binary = join(binDir, "agy")
+    writeFileSync(binary, `#!/usr/bin/env bun\n${script}\n`)
+    chmodSync(binary, 0o755)
+    const planPath = join(runDir, "plan.json")
+    writeFileSync(planPath, JSON.stringify({
+      run_dir: runDir,
+      slots: [{ slot: "neon", harness: "agy", planned_model: "Gemini 4 Neon",
+        provider_model_id: "openrouter/google/gemini-4-neon", variant: "xhigh",
+        prompt: "prompts/p.md", out: "results/neon.out", ...slotExtra }],
+    }))
+    const proc = Bun.spawn(["bun", SCRIPT, "launch", "--plan", planPath], {
+      env: { ...process.env, PATH: `${binDir}:${process.env.PATH || ""}`, MBOT_TEST_ARGS: join(runDir, "args.json"), MBOT_TEST_STDIN: join(runDir, "stdin.txt") },
+      stdout: "pipe", stderr: "pipe",
+    })
+    const stdout = await new Response(proc.stdout).text()
+    const stderr = await new Response(proc.stderr).text()
+    const exit = await proc.exited
+    const meta = JSON.parse(readFileSync(join(runDir, "results", "neon.meta.json"), "utf8"))
+    return { runDir, exit, meta, stdout, stderr }
+  }
+
+  test("agy slots call the agy CLI in plan mode with the prompt on stdin", async () => {
+    const r = await runAgySlot("agy-ok-test", `
+import { readFileSync, writeFileSync } from "node:fs"
+writeFileSync(process.env.MBOT_TEST_ARGS, JSON.stringify(process.argv.slice(2)))
+writeFileSync(process.env.MBOT_TEST_STDIN, readFileSync(0, "utf8"))
+console.log(JSON.stringify({ event: "init", model: "gemini-4-neon" }))
+console.log(JSON.stringify({ event: "step_update", text: "thinking" }))
+console.log(JSON.stringify({ event: "result", result: { status: "SUCCESS", conversation_id: "conv-1",
+  response: "word ".repeat(80) + "\\nVERDICT: no issues", usage: { input_tokens: 10, output_tokens: 5 } } }))
+`)
+    expect(r.exit, r.stderr || r.stdout).toBe(0)
+    const args = JSON.parse(readFileSync(join(r.runDir, "args.json"), "utf8")) as string[]
+    const flag = (name: string) => args[args.indexOf(name) + 1]
+    expect(flag("--model")).toBe("gemini-4-neon")
+    expect(flag("--effort")).toBe("xhigh")
+    expect(flag("--mode")).toBe("plan")
+    expect(flag("--input-format")).toBe("stream-json")
+    expect(flag("--output-format")).toBe("stream-json")
+    // --disable-slash-commands makes agy ignore --mode plan (the read-only guard).
+    expect(args).not.toContain("--disable-slash-commands")
+    expect(args).not.toContain("--dangerously-skip-permissions")
+    const turn = JSON.parse(readFileSync(join(r.runDir, "stdin.txt"), "utf8"))
+    expect(turn.event).toBe("user")
+    expect(turn.message.content[0]).toEqual({ type: "text", text: "Review this \"diff\".\nSecond line.\n" })
+    expect(r.meta.status).toBe("ok")
+    expect(r.meta.actual_harness).toBe("agy")
+    expect(r.meta.actual_model).toBe("gemini-4-neon")
+    expect(r.meta.session_id).toBe("conv-1")
+    expect(r.meta.cost_source).toBe("agy_json")
+    expect(r.meta.cost_usd).toBe(0.000105) // 10 in * $3/M + 5 out * $15/M
+    expect(readFileSync(join(r.runDir, "results", "neon.out"), "utf8")).toContain("VERDICT: no issues")
+  }, 15000)
+
+  test("parseAgyStream keeps only the last result and strips file:// links", () => {
+    const out = [
+      "not json",
+      JSON.stringify({ event: "result", result: { status: "ERROR", response: "old" } }),
+      JSON.stringify({ event: "result", result: { status: "SUCCESS", response: "See [a.ts:3](file:///x/a.ts#L3) and [docs](https://e.com)." } }),
+    ].join("\n")
+    const parsed = parseAgyStream(out)
+    expect(parsed.text).toBe("See a.ts:3 and [docs](https://e.com).")
+    expect(parsed.result?.status).toBe("SUCCESS")
+    expect(parseAgyStream("").result).toBeNull()
+    expect(agyModelName("openrouter/google/gemini-4-neon")).toBe("gemini-4-neon")
+    expect(agyModelName(undefined)).toBe("gemini-4-neon")
+    // Real run: 16163 input (12924 cached), 7814 output incl. thinking.
+    expect(agyCostUsd({ input_tokens: 16163, output_tokens: 7814, cache_read_tokens: 12924 })).toBe(0.128866)
+    expect(agyCostUsd({ input_tokens: 1000, output_tokens: 0, cache_read_tokens: 5000 })).toBe(0.00015)
+    expect(agyCostUsd({})).toBeNull()
+    expect(agyCostUsd(undefined)).toBeNull()
+    expect(agyEffort("max")).toBe("xhigh")
+    expect(agyEffort(undefined)).toBe("high")
+  })
+
+  test("agy slots fail closed on error, empty and missing results", async () => {
+    const cases: Array<[string, string, string]> = [
+      ["agy-err-test", `console.log(JSON.stringify({ event: "result", result: { status: "ERROR", error: "not logged in", response: "" } }))\nprocess.exit(1)`, "agy ERROR: not logged in"],
+      ["agy-empty-test", `console.log(JSON.stringify({ event: "result", result: { status: "SUCCESS", response: "  " } }))`, "empty response"],
+      ["agy-noresult-test", `console.error("boom")\nprocess.exit(2)`, "no result event"],
+    ]
+    for (const [name, script, expected] of cases) {
+      const r = await runAgySlot(name, script)
+      expect(r.exit, name).toBe(1)
+      expect(r.meta.status, name).not.toBe("ok")
+      expect(r.meta.error, name).toContain(expected)
+    }
+  }, 30000)
+
+  test("agy slots report an internal timeout as a timeout", async () => {
+    const r = await runAgySlot("agy-timeout-test", `
+console.log(JSON.stringify({ event: "result", result: { status: "ERROR", error: "deadline", finished_reason: "print_timeout" } }))
+process.exit(3)
+`)
+    expect(r.exit).toBe(1)
+    expect(r.meta.status).toBe("timeout")
+    expect(r.meta.exit).toBe(124)
+  }, 15000)
 
   test("direct Grok slots pin grok-4.7 and record the actual model", async () => {
     const runDir = join(TMP, "grok-model-test")

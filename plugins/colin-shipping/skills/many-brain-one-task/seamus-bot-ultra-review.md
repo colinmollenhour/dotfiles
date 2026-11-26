@@ -82,12 +82,13 @@ The parent is Claude Code (`claude -p`, has the native `Agent` tool) or OpenCode
 session, has `task` and no `Agent`). `--harness claude|opencode` picks it; Claude is the default.
 Check your tool surface — never assume.
 
-- **OpenCode parent (preferred):** every participant, Opus included, is an `mbot-run` slot with a
-  `colin-mbot-*` agent; no `external` slots. The `task` tool skips `--out` harvest and timeout
+- **OpenCode parent (preferred):** every participant, Opus included, is an `mbot-run` slot (a
+  `colin-mbot-*` OpenCode agent, or the `agy` harness for Gemini); no `external` slots. The `task` tool skips `--out` harvest and timeout
   salvage, so use it only for orchestration chores (indexing, greps), never for a participant.
-- **Claude parent:** Claude native `Agent` cannot run `xhigh` effort. Route all Opus, GPT and Gemini slots
+- **Claude parent:** Claude native `Agent` cannot run `xhigh` effort. Route all Opus and GPT slots
   as `mbot-run` OpenCode slots (`colin-mbot-opus-xhigh` for `state` / `failure` / `integration`;
-  `colin-mbot-opus` for `contracts` / `craft` / `merits` / `combined` / `adjudicate`).
+  `colin-mbot-opus` for `contracts` / `craft` / `merits` / `combined` / `adjudicate`), and Gemini
+  slots as `mbot-run` `agy` slots (see below).
 
 ## OpenCode slots (either harness)
 
@@ -96,14 +97,29 @@ Check your tool surface — never assume.
 | Opus 5.5 xhigh | `state`, `failure`, `integration` | `anthropic/claude-opus-5-5` | `colin-mbot-opus-xhigh` | `xhigh` |
 | Opus 5.5 high | `contracts`, `craft`, `merits`, `combined` (`small`), `adjudicate` | `anthropic/claude-opus-5-5` | `colin-mbot-opus` | `high` |
 | GPT-6.2 Sol xhigh | all GPT slots | `openai/gpt-6.2-sol` | `colin-mbot-gpt-sol` | `xhigh` |
-| Gemini 4 Neon xhigh | `state`, `failure`, `integration` | `openrouter/google/gemini-4-neon` | `colin-mbot-gemini-neon` | `xhigh` |
-| Gemini 4 Neon high | `contracts`, `merits`, `combined` (`small`) | `openrouter/google/gemini-4-neon` | `colin-mbot-gemini-neon` | `high` |
 
 - Always set `model`, `agent`, and `variant`; `mbot-run` auto-picks an agent only for GPT.
   Never `build` / `general`.
-- GPT goes through `openai`, not OpenCode Zen. Gemini goes through `openrouter`, matching the
-  agent's default model; the bot serve also lists `opencode/gemini-4-neon`, but do not mix routes
-  inside one run.
+- GPT goes through `openai`, not OpenCode Zen.
+
+## Gemini 4 Neon: `agy` slots, not OpenCode
+
+Neon runs through the Antigravity CLI (`harness: "agy"`), never an OpenCode agent: the OpenRouter
+route returned "provider returned no text" on every slice and retry (flow!114, !115, !116). The
+`agy` harness is still an `mbot-run` slot, so launch, barrier, retry, harvest and usage work the
+same as for the OpenCode slots, with the same `plan.json` shape:
+
+| Participant | Lenses | `harness` | `provider_model_id` | `variant` |
+|---|---|---|---|---|
+| Gemini 4 Neon xhigh | `state`, `failure`, `integration` | `agy` | `gemini-4-neon` | `xhigh` |
+| Gemini 4 Neon high | `contracts`, `merits`, `combined` (`small`) | `agy` | `gemini-4-neon` | `high` |
+
+- Leave `agent` unset; it is an OpenCode concept. `mbot-run` runs `agy --mode plan` (read-only) in
+  the project dir with the prompt on stdin, and the slot output is agy's final answer.
+- Do not use `colin-mbot-gemini-neon` or the `openrouter/` / `opencode/` Gemini routes for a
+  baseline slot. agy reports tokens, not dollars: `mbot-run` prices them at Neon list rate ($3 / 1M uncached input, $0.15 / 1M cached input, $15 / 1M output, thinking included in output) and records `cost_source: "agy_json"`.
+- If `agy` is missing or not logged in, the slot fails with `agy ERROR: ...` in its meta. Retry
+  once, then report Neon as failed. Do not substitute another model.
 - `claude-code/opus` is the parent harness model — never a participant.
 - `"concurrency": 3` (4 max): all slots, and an OpenCode parent, share one server. Wall-clock
   20 min per slot (`--timeout-ms 1200000`). Use `xai/grok-4.7` for Grok slots. If Grok returns

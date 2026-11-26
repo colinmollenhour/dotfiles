@@ -64,7 +64,7 @@ Full harness matrices, retry policy, sandbox gotchas, and delivery contracts: [r
 
 - **Claude Code host:** Claude participants use the native `Agent` tool (then `botctl prompt`, then `claude` CLI); everything else goes through `mbot-run`.
 - **OpenCode host:** For a Claude participant, default to `harness: "anthropic"` and set `provider_model_id` to the exact `anthropic/<model>`. At launch, MBOT reads `opencode models` once in the project directory. It tries OpenCode on an exact match. If the listing fails, the ID is absent, or OpenCode fails to deliver a usable result after recovery, MBOT runs the same prompt once through `claude --print` with the same model and effort. The result metadata records the actual harness and any fallback reason.
-- Honor system instructions, the user's request, and explicit profile pins. Use `harness: "opencode"` to require OpenCode or `harness: "claude"` to require the headless Claude CLI. Other model families keep their existing routes.
+- Honor system instructions, the user's request, and explicit profile pins. Use `harness: "opencode"` to require OpenCode or `harness: "claude"` to require the headless Claude CLI. Use `harness: "agy"` for Gemini slots that must run through the Antigravity CLI (read-only `--mode plan`, prompt on stdin, `provider_model_id` such as `gemini-4-neon`). Other model families keep their existing routes.
 
 ### Native Claude subagents (Claude Code host)
 

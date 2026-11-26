@@ -39,7 +39,9 @@
  *   "slots": [{ "slot", "planned_model", "provider_model_id", "harness", "prompt", "out", ... }]
  * }
  *
- * harness: anthropic (OpenCode then Claude CLI) | claude | opencode | occtl | grok | external
+ * harness: anthropic (OpenCode then Claude CLI) | claude | opencode | occtl | grok | agy | external
+ *   agy = Antigravity CLI (`agy`), read-only `--mode plan`; provider_model_id may carry a
+ *   provider prefix (`openrouter/google/gemini-4-neon`), only the last segment is sent.
  * stdout: always one JSON object for jq.
  */
 
@@ -84,6 +86,8 @@ const HARNESS_FOOTER =
 
 const DEFAULT_OPENCODE_CONCURRENCY = 3
 const DEFAULT_GROK_CONCURRENCY = 2
+const DEFAULT_AGY_CONCURRENCY = 3
+const DEFAULT_AGY_CLI_MODEL = "gemini-4-neon"
 const DEFAULT_GROK_CLI_MODEL = "grok-4.7"
 const DEFAULT_SMOKE_TIMEOUT_MS = 45_000
 const DEFAULT_SLOT_TIMEOUT_MS = 1_200_000
@@ -109,7 +113,7 @@ interface Slot {
   phase?: string
   planned_model: string
   provider_model_id?: string
-  harness: "opencode" | "occtl" | "grok" | "external" | string
+  harness: "opencode" | "occtl" | "grok" | "agy" | "external" | string
   variant?: string
   /** OpenCode agent name. GPT slots default by family (sol/astra/terra). */
   agent?: string
@@ -184,7 +188,7 @@ interface Meta {
   /** Process wall in ms (ended_at − started_at). Survives harvest. */
   wall_ms?: number
   cost_usd?: number | null
-  cost_source?: "grok_json" | "occtl" | "opencode_v1" | "opencode_v2" | "agentsview" | "unavailable" | "none"
+  cost_source?: "grok_json" | "agy_json" | "occtl" | "opencode_v1" | "opencode_v2" | "agentsview" | "unavailable" | "none"
   usage?: Record<string, unknown>
   grok_progress?: GrokProgress
   bytes?: number
@@ -354,6 +358,66 @@ interface GrokJson {
   num_turns?: number
   requestId?: string
   [key: string]: unknown
+}
+
+interface AgyResult {
+  status?: string
+  response?: string
+  error?: string
+  conversation_id?: string
+  finished_reason?: string | null
+  usage?: Record<string, unknown>
+  num_turns?: number
+}
+
+/** `agy --output-format stream-json` is NDJSON; the last `result` event carries the answer. */
+export function parseAgyStream(stdout: string): { text: string; result: AgyResult | null } {
+  let result: AgyResult | null = null
+  for (const line of stdout.split(/\r?\n/)) {
+    const t = line.trim()
+    if (!t.startsWith("{")) continue
+    try {
+      const ev = JSON.parse(t) as { event?: string; result?: AgyResult } & AgyResult
+      if (ev.event === "result") result = ev.result ?? ev
+    } catch {
+      /* partial or non-JSON line */
+    }
+  }
+  // agy renders file references as `[a.ts:3](file:///abs/a.ts#L3)`; keep the label only.
+  const text = typeof result?.response === "string"
+    ? result.response.replace(/\[([^\]\n]*)\]\(file:\/\/[^)\s]*\)/g, "$1")
+    : ""
+  return { text, result }
+}
+
+/** Last path segment: `openrouter/google/gemini-4-neon` -> `gemini-4-neon`. */
+export function agyModelName(id: string | undefined): string {
+  const last = (id || "").split("/").filter(Boolean).pop()
+  return last || DEFAULT_AGY_CLI_MODEL
+}
+
+/**
+ * Gemini 4 Neon list price, USD per 1M tokens. agy reports no dollars. Its usage has
+ * `total_tokens = input_tokens + output_tokens`, `cache_read_tokens` is a subset of
+ * `input_tokens`, and `output_tokens` already includes `thinking_tokens`.
+ */
+export const AGY_PRICE_PER_M = { input: 3, cachedInput: 0.15, output: 15 } as const
+
+export function agyCostUsd(usage: Record<string, unknown> | undefined): number | null {
+  if (!usage) return null
+  const n = (k: string) => (typeof usage[k] === "number" && Number.isFinite(usage[k]) ? (usage[k] as number) : 0)
+  const input = n("input_tokens")
+  const output = n("output_tokens")
+  if (input + output <= 0) return null
+  const cached = Math.min(n("cache_read_tokens"), input)
+  const usd = ((input - cached) * AGY_PRICE_PER_M.input + cached * AGY_PRICE_PER_M.cachedInput + output * AGY_PRICE_PER_M.output) / 1_000_000
+  return Math.round(usd * 1e6) / 1e6
+}
+
+export function agyEffort(variant: string | undefined): string {
+  const v = (variant || "high").toLowerCase()
+  if (v === "max") return "xhigh"
+  return ["low", "medium", "high", "xhigh"].includes(v) ? v : "high"
 }
 
 function parseGrokStdout(stdout: string): { text: string; parsed: GrokJson | null } {
@@ -1285,6 +1349,7 @@ async function launchSlotInner(
   let capturedUsage: Record<string, unknown> | undefined
   let capturedGrokProgress: GrokProgress | undefined
   let grokError: string | undefined
+  let agyError: string | undefined
   let capturedApi: OpencodeApi | undefined
   let attachFallback: string | undefined
   function recoverBody() {
@@ -1406,7 +1471,63 @@ async function launchSlotInner(
     if (stderr) writeFileSync(errPath, stderr)
   }
 
-  if (slot.harness === "grok") {
+  if (slot.harness === "agy") {
+    actualHarness = "agy"
+    actualModel = agyModelName(slot.provider_model_id || slot.planned_model)
+    writeFileSync(errPath, "")
+    // argv is capped at 128 KiB, so send the prompt as one stream-json user turn on stdin.
+    const inputPath = outPath + ".agy-input.jsonl"
+    writeFileSync(inputPath, JSON.stringify({
+      event: "user",
+      message: { content: [{ type: "text", text: readFileSync(promptPath, "utf8") }] },
+    }) + "\n")
+    const args = [
+      "--model", actualModel,
+      "--effort", agyEffort(slot.variant ?? plan.variant),
+      "--mode", "plan",
+      "--input-format", "stream-json",
+      "--output-format", "stream-json",
+      // Do NOT add --disable-slash-commands: agy then ignores --mode plan, which is the
+      // read-only guard. Slot prompts are markdown that never starts with "/".
+      "--print", "",
+      // Wall-clock cap inside agy; the outer runCmd timeout is the backstop.
+      "--print-timeout", `${Math.max(1, Math.floor(timeoutMs / 1000))}s`,
+    ]
+    const r = await runCmd("agy", args, { cwd: projectDir, inputFile: inputPath, timeoutMs: timeoutMs + 15_000 })
+    code = r.code
+    stderr = r.stderr
+    const agy = parseAgyStream(r.stdout)
+    const res = agy.result
+    if (res?.conversation_id) {
+      capturedSessionId = res.conversation_id
+      writeSessionSidecar(outPath, res.conversation_id)
+    }
+    if (res?.usage && typeof res.usage === "object") {
+      capturedUsage = res.usage
+      capturedCostUsd = agyCostUsd(res.usage)
+      capturedCostSource = capturedCostUsd === null ? "unavailable" : "agy_json"
+    }
+    if (res) {
+      writeJson(outPath + ".usage.json", {
+        sessionId: capturedSessionId, usage: res.usage, num_turns: res.num_turns,
+        status: res.status, finished_reason: res.finished_reason,
+      })
+    }
+    if (r.timedOut || r.code === 124 || res?.finished_reason === "print_timeout" || r.code === 3) {
+      code = 124
+      agyError = `agy timed out after ${timeoutMs}ms`
+    } else if (!res) {
+      agyError = `agy produced no result event (exit ${r.code}): ${(r.stderr || r.stdout).trim().slice(0, 300)}`
+    } else if (res.status !== "SUCCESS") {
+      agyError = `agy ${res.status ?? "ERROR"}: ${res.error || "no error text"}`
+    } else if (!res.response?.trim()) {
+      agyError = "agy returned SUCCESS with an empty response (a tool was likely auto-denied)"
+    }
+    // A failed run must not look like a clean exit to the status logic below.
+    if (agyError && code === 0) code = 1
+    writeFileSync(outPath, agy.text)
+    if (stderr) writeFileSync(errPath, stderr)
+  } else if (slot.harness === "grok") {
     actualHarness = "grok"
     actualModel = (slot.provider_model_id || DEFAULT_GROK_CLI_MODEL).replace(/^xai\//, "")
     writeFileSync(errPath, "")
@@ -1581,7 +1702,8 @@ async function launchSlotInner(
     error:
       status === "ok"
         ? undefined
-        : stderr.trim().slice(0, 500) ||
+        : agyError ||
+          stderr.trim().slice(0, 500) ||
           grokError ||
           (status === "empty" ? "empty body (fail-closed)" : `exit ${code}`),
   })
@@ -1757,6 +1879,7 @@ async function cmdLaunchBody(plan: Plan, runDir: string): Promise<void> {
   ))
   const hasOpencode = Boolean(ocSlot)
   const hasGrok = plan.slots.some((s) => s.harness === "grok" && !s.skip)
+  const hasAgy = plan.slots.some((s) => s.harness === "agy" && !s.skip)
 
   // Preflight OpenCode on every launch. The default probe costs milliseconds,
   // so re-checking beats trusting a preflight from an earlier launch.
@@ -1785,7 +1908,7 @@ async function cmdLaunchBody(plan: Plan, runDir: string): Promise<void> {
   const usingAttach = preflight?.mode === "attach"
   const concurrency =
     plan.concurrency ??
-    (hasOpencode ? (usingAttach ? DEFAULT_OPENCODE_CONCURRENCY : 4) : hasGrok ? DEFAULT_GROK_CONCURRENCY : 8)
+    (hasOpencode ? (usingAttach ? DEFAULT_OPENCODE_CONCURRENCY : 4) : hasGrok ? DEFAULT_GROK_CONCURRENCY : hasAgy ? DEFAULT_AGY_CONCURRENCY : 8)
 
   const grokCircuit: GrokCircuit = { fast_failures: 0 }
   const metas = await mapPool(plan.slots, concurrency, (slot) =>
@@ -2102,7 +2225,8 @@ function defaultBarrierTimeoutMs(plan: Plan): number {
   if (!runnable.length) return DEFAULT_SLOT_TIMEOUT_MS
   const hasOpencode = runnable.some((slot) => ["opencode", "occtl", "anthropic"].includes(slot.harness))
   const hasGrok = runnable.some((slot) => slot.harness === "grok")
-  const concurrency = Math.max(1, plan.concurrency ?? (hasOpencode ? DEFAULT_OPENCODE_CONCURRENCY : hasGrok ? DEFAULT_GROK_CONCURRENCY : 8))
+  const hasAgy = runnable.some((slot) => slot.harness === "agy")
+  const concurrency = Math.max(1, plan.concurrency ?? (hasOpencode ? DEFAULT_OPENCODE_CONCURRENCY : hasGrok ? DEFAULT_GROK_CONCURRENCY : hasAgy ? DEFAULT_AGY_CONCURRENCY : 8))
   const longestSlotMs = Math.max(...runnable.map((slot) => {
     const timeout = slot.timeout_ms ?? (isGrokSlot(slot)
       ? plan.grok_timeout_ms ?? DEFAULT_GROK_TIMEOUT_MS
