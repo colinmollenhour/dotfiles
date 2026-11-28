@@ -1477,16 +1477,24 @@ async function launchSlotInner(
     writeFileSync(errPath, "")
     // argv is capped at 128 KiB, so send the prompt as one stream-json user turn on stdin.
     const inputPath = outPath + ".agy-input.jsonl"
+    const botReview = process.env.SEAMUS_GITLAB_BOT === "1"
+    const prompt = [
+      readFileSync(promptPath, "utf8").trim(),
+      ...(botReview ? ["Use native file reads and searches in the worktree to inspect the supplied patch and source. Shell commands are unavailable in this headless review."] : []),
+      HARNESS_FOOTER,
+    ].join("\n\n")
     writeFileSync(inputPath, JSON.stringify({
       event: "user",
       // The footer matters: without it, agy's plan mode can answer with "I created an
       // implementation plan" instead of putting the review in its final message.
-      message: { content: [{ type: "text", text: `${readFileSync(promptPath, "utf8").trim()}\n\n${HARNESS_FOOTER}` }] },
+      message: { content: [{ type: "text", text: prompt }] },
     }) + "\n")
     const args = [
       "--model", actualModel,
       "--effort", agyEffort(slot.variant ?? plan.variant),
       "--mode", "plan",
+      // A hard denial lets the model use file tools. An interactive Bash approval cancels a headless turn.
+      ...(botReview ? ["--settings", JSON.stringify({ permissions: { deny: ["command(*)"] } })] : []),
       "--input-format", "stream-json",
       "--output-format", "stream-json",
       // Do NOT add --disable-slash-commands: agy then ignores --mode plan, which is the
@@ -1515,7 +1523,11 @@ async function launchSlotInner(
         status: res.status, finished_reason: res.finished_reason,
       })
     }
-    if (r.timedOut || r.code === 124 || res?.finished_reason === "print_timeout" || r.code === 3) {
+    const quotaLine = stderr.split("\n").find(line => line.startsWith("AGY_ERROR:") && line.includes("RESOURCE_EXHAUSTED"))
+    if (!r.timedOut && quotaLine) {
+      code = 1
+      agyError = quotaLine.trim().slice(0, 500)
+    } else if (r.timedOut || r.code === 124 || res?.finished_reason === "print_timeout") {
       code = 124
       agyError = `agy timed out after ${timeoutMs}ms`
     } else if (!res) {
@@ -1527,7 +1539,7 @@ async function launchSlotInner(
     }
     // A failed run must not look like a clean exit to the status logic below.
     if (agyError && code === 0) code = 1
-    writeFileSync(outPath, agy.text)
+    writeFileSync(outPath, code === 0 || code === 124 ? agy.text : "")
     if (stderr) writeFileSync(errPath, stderr)
   } else if (slot.harness === "grok") {
     actualHarness = "grok"

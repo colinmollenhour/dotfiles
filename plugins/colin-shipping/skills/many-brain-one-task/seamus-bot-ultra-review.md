@@ -116,6 +116,9 @@ same as for the OpenCode slots, with the same `plan.json` shape:
 
 - Leave `agent` unset; it is an OpenCode concept. `mbot-run` runs `agy --mode plan` (read-only) in
   the project dir with the prompt on stdin, and the slot output is agy's final answer.
+- Give Neon the pinned patch inline or its readable path inside the worktree (for example,
+  `mr-context/diff.patch` under the run directory). It inspects the patch and source using native
+  file tools. Seamus denies shell commands so a headless Bash approval cannot cancel the turn.
 - Do not use `colin-mbot-gemini-neon` or the `openrouter/` / `opencode/` Gemini routes for a
   baseline slot. agy reports tokens, not dollars: `mbot-run` prices them at Neon list rate ($3 / 1M uncached input, $0.15 / 1M cached input, $15 / 1M output, thinking included in output) and records `cost_source: "agy_json"`.
 - If `agy` is missing or not logged in, the slot fails with `agy ERROR: ...` in its meta. Retry

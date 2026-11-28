@@ -1,6 +1,6 @@
 {
   "name": "colin-shipping",
-  "version": "0.1.19",
+  "version": "0.1.20",
   "description": "Review, merge, MBOT/MBOD, platform CLIs, documentation, and shipping workflows",
   "author": {
     "name": "Colin Mollenhour"

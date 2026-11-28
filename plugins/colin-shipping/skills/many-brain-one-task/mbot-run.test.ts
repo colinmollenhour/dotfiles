@@ -931,7 +931,7 @@ setTimeout(() => {
     }
   })
 
-  async function runAgySlot(name: string, script: string, slotExtra: Record<string, unknown> = {}) {
+  async function runAgySlot(name: string, script: string, slotExtra: Record<string, unknown> = {}, botReview = false) {
     const runDir = join(TMP, name)
     const binDir = join(runDir, "bin")
     mkdirSync(join(runDir, "prompts"), { recursive: true })
@@ -948,7 +948,7 @@ setTimeout(() => {
         prompt: "prompts/p.md", out: "results/neon.out", ...slotExtra }],
     }))
     const proc = Bun.spawn(["bun", SCRIPT, "launch", "--plan", planPath], {
-      env: { ...process.env, PATH: `${binDir}:${process.env.PATH || ""}`, MBOT_TEST_ARGS: join(runDir, "args.json"), MBOT_TEST_STDIN: join(runDir, "stdin.txt") },
+      env: { ...process.env, SEAMUS_GITLAB_BOT: botReview ? "1" : "", PATH: `${binDir}:${process.env.PATH || ""}`, MBOT_TEST_ARGS: join(runDir, "args.json"), MBOT_TEST_STDIN: join(runDir, "stdin.txt") },
       stdout: "pipe", stderr: "pipe",
     })
     const stdout = await new Response(proc.stdout).text()
@@ -974,6 +974,7 @@ console.log(JSON.stringify({ event: "result", result: { status: "SUCCESS", conve
     expect(flag("--model")).toBe("gemini-4-neon")
     expect(flag("--effort")).toBe("xhigh")
     expect(flag("--mode")).toBe("plan")
+    expect(args).not.toContain("--settings")
     expect(flag("--input-format")).toBe("stream-json")
     expect(flag("--output-format")).toBe("stream-json")
     // --disable-slash-commands makes agy ignore --mode plan (the read-only guard).
@@ -1027,6 +1028,28 @@ console.log(JSON.stringify({ event: "result", result: { status: "SUCCESS", conve
       expect(r.meta.error, name).toContain(expected)
     }
   }, 30000)
+
+  test("Seamus agy slots use native file tools with shell commands denied", async () => {
+    const r = await runAgySlot("agy-bot-test", `
+const args = process.argv.slice(2)
+const settings = JSON.parse(args[args.indexOf("--settings") + 1])
+if (!settings.permissions.deny.includes("command(*)") || args[args.indexOf("--mode") + 1] !== "plan") process.exit(1)
+if (!JSON.parse(await Bun.stdin.text()).message.content[0].text.includes("native file reads")) process.exit(2)
+console.log(JSON.stringify({ event: "result", result: { status: "SUCCESS", response: "word ".repeat(80) + "VERDICT: checked" } }))
+`, {}, true)
+    expect(r.meta.status, r.meta.error).toBe("ok")
+  })
+
+  test("agy provider quota errors retain the reset time even on exit 3", async () => {
+    const r = await runAgySlot("agy-quota-test", `
+console.error('AGY_ERROR: {"status":"RESOURCE_EXHAUSTED","short_error":"429 quota reached. Resets in 2h."}')
+console.log(JSON.stringify({ event: "result", result: { status: "ERROR", response: "partial ".repeat(100) } }))
+process.exit(3)
+`)
+    expect(r.meta.status).toBe("failed")
+    expect(r.meta.error).toContain("Resets in 2h.")
+    expect(r.meta.bytes).toBe(0)
+  })
 
   test("agy slots report an internal timeout as a timeout", async () => {
     const r = await runAgySlot("agy-timeout-test", `
