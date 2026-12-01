@@ -9,7 +9,7 @@ argument-hint: "[PR/MR number, URL, or git description] [agents] [--roles=csv] [
 
 # Ultra Code Review
 
-Current version: **Ultra Review 0.8**. Identity lives in `many-brain-one-task/ultra-review-version.json` and is frozen by `mbot-run init` into `STATE.json` as `ultra_review`. Use `ultra_review.header` / `ultra_review.label` verbatim on every published comment and on `prepared-summary.md`. Do not invent, omit, or bump the version in the parent session. Bump the JSON when the control plane, roles, validation contract, or publication format changes.
+Current version: **Ultra Review 0.9**. Identity lives in `many-brain-one-task/ultra-review-version.json` and is frozen by `mbot-run init` into `STATE.json` as `ultra_review`. Use `ultra_review.header` / `ultra_review.label` verbatim on every published comment and on `prepared-summary.md`. Do not invent, omit, or bump the version in the parent session. Bump the JSON when the control plane, roles, validation contract, or publication format changes.
 
 Multi-model bug review. Discovery is recall-oriented; an independent evidence pass protects publication precision. **Parent is a thin control plane** — disk under `.tmp/ultra-<id>/` is durable memory.
 
@@ -30,7 +30,7 @@ Resolve `CLAUDE_SKILL_DIR` to the directory containing this `SKILL.md`, whether 
 |---|---|
 | GitLab MR gather | `bun …/glab-cli/mr-context.ts --project G/R --mr N --out-dir .tmp/ultra-N/mr-context` |
 | GitHub PR gather | `bun …/gh-cli/pr-context.ts --repo O/R --pr N --out-dir .tmp/ultra-N/pr-context` |
-| Init run | `bun …/many-brain-one-task/mbot-run.ts init --run-dir .tmp/ultra-N` — prints and freezes `ultra_review` (`label`: `Ultra Review 0.8`) |
+| Init run | `bun …/many-brain-one-task/mbot-run.ts init --run-dir .tmp/ultra-N` — prints and freezes `ultra_review` (`label`: `Ultra Review 0.9`) |
 | Skill version | `bun …/mbot-run.ts version` |
 | Assemble prompts | `bun …/many-brain-one-task/assemble-prompts.ts --append context/bucket.md --out-dir prompts role.md:slot.full.md …` |
 | Build merits | `bun …/many-brain-one-task/build-merits.ts --run-dir .tmp/ultra-N` (joins roles/merits.md + context without auto issue-form) |
@@ -175,7 +175,7 @@ Never reject for single-model or lack of consensus. Do not invent a clustering/d
 
 1. Re-fetch head SHA; drop/fix findings if head moved  
 2. Dedup peer `**AI Ultra Review` threads (any version, including unversioned) by **root cause**, any resolution state  
-3. Report: `Gate: <N> commits landed · <A> confirmed · <B> fixed · <C> withdrawn · <D> suppressed · <E> posted`
+3. Account for each unique confirmed root cause at the reviewed head. Report commits landed, confirmed, fixed, withdrawn, covered by existing discussions, newly posted inline, and summary-only. The last three counts must add up to all still-open confirmed findings. In display-only mode, label inline entries as displayed. With `--no-summary`, keep the inline cap and report any overflow locally.
 
 ### 9. Summary artifacts
 
@@ -203,6 +203,23 @@ Recompute every tally from disk (`rg '^VERDICT:'` / task markers + `meta.actual_
 | Cost | Sum of agentsview session costs for this agent’s slots (USD); `—` when unavailable |
 | Peak ctx (max / avg) | Max and mean `peak_context_tokens` across that agent’s matched sessions (from agentsview) |
 | Compactions | Sum of `compaction_count` (and note mid-task if non-zero) across matched sessions |
+
+#### Additional confirmed findings
+
+Include one collapsed section in every enabled summary, including display-only reviews. Populate it from the final confirmed findings after removing root causes already covered by an existing discussion or a verified new inline comment. In display-only mode, remove findings already shown in the main list. Keep findings that exceed the eight-low inline cap or lack a usable inline anchor.
+
+```markdown
+<details>
+<summary>Additional confirmed findings (N)</summary>
+
+- **Title (severity).** Impact and suggested fix. [path:line](source permalink at the reviewed commit)
+
+</details>
+```
+
+Replace N with the number of entries. When it is zero, write `None.` inside the block. For a local diff, use a file and line reference. On re-review, compare earlier summary entries by root cause as well as inline discussions to avoid repeating a finding already reported. Count any such prior coverage with existing discussions.
+
+#### Other required comparisons
 
 Also include **## Role comparison** (candidates / confirmed / rejected / unresolved / unique-to-role) and **## Per-round** (new candidates / new confirmed / rejected / unresolved). Add **Posted findings by severity** when posting.
 
@@ -267,12 +284,12 @@ When posting the summary comment, include the Model comparison table (with wall 
 
 Git-diff / `--no-post`: display only.  
 No confirmed: single summary comment with `**AI Ultra Review <version>**` header.  
-Issues: one inline per unique issue; severity order critical→low; cap **8 low** posted.  
+Post eligible findings inline in severity order, with at most **eight low-severity inline comments**. Verify which comments exist before finalizing the additional findings section.
 
-Header on every inline (`<version>` from `STATE.json` `ultra_review.version`, currently `0.8`):
+Header on every inline (`<version>` from `STATE.json` `ultra_review.version`, currently `0.9`):
 
 ```text
-> **AI Ultra Review 0.8** · Commit: <sha> · Severity: <…> · Role: <…> · Flagged by: <…>
+> **AI Ultra Review 0.9** · Commit: <sha> · Severity: <…> · Role: <…> · Flagged by: <…>
 ```
 
 Severities: `critical` | `high` | `medium` | `low`. Merits has no severity / no inline.  

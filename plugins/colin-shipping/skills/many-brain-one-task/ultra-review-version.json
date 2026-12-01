@@ -1,5 +1,5 @@
 {
   "product": "Ultra Review",
-  "version": "0.8",
-  "notes": "Size tiers: small (<=150 reviewable lines) runs one combined-lens thread per participant with no integration; medium (151-600) runs one bucket with integration only after a medium+ confirm."
+  "version": "0.9",
+  "notes": "Every review summary includes a collapsible list of confirmed findings beyond the inline comments."
 }
