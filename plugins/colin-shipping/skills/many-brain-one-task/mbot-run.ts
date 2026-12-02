@@ -2547,7 +2547,7 @@ async function main(): Promise<void> {
     if (!values["run-dir"]) die("--run-dir is required")
     const p = values["parent-session-id"]
     const fromFlags = Array.isArray(p) ? p : p ? [p] : []
-    const parentSessionIds = [...fromFlags, ...envParentSessionIds()]
+    const parentSessionIds = fromFlags.length ? fromFlags : envParentSessionIds()
     cmdUsage({
       runDir: values["run-dir"],
       titlePrefix: values["title-prefix"],

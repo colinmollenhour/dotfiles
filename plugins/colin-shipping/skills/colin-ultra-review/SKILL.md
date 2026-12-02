@@ -200,9 +200,9 @@ Recompute every tally from disk (`rg '^VERDICT:'` / task markers + `meta.actual_
 | Shared confirmed | Confirmed issues also found by another agent |
 | Precision | `confirmed / (confirmed + rejected)`, or `—` when denominator is 0 |
 | Wall time | Sum of slot durations for this agent (`ended_at − started_at` from meta; see wall-time rules) |
-| Cost | Sum of agentsview session costs for this agent’s slots (USD); `—` when unavailable |
+| Cost | Use the per-model USD rollup when `sessions_matched > 0`, including a priced $0.00. Mark partial coverage with the priced/total slot count. Use `—` when no slot has a price. |
 | Peak ctx (max / avg) | Max and mean `peak_context_tokens` across that agent’s matched sessions (from agentsview) |
-| Compactions | Sum of `compaction_count` (and note mid-task if non-zero) across matched sessions |
+| Compactions | Sum across sessions with measured compactions, including zero. Use `—` for missing measurements. |
 
 #### Additional confirmed findings
 
@@ -302,7 +302,7 @@ Apply `:Reviewed-By-AI-Ultra` after post (not in git-diff / cancel).
 
 ## Notes
 
-- Dependencies: `gh` or `glab`, `jq`, `git`, `bun`; optional `agentsview` CLI or `AGENTSVIEW_URL` (HTTP, e.g. `http://100.110.251.42:4092`) for per-session cost/wall
+- Dependencies: `gh` or `glab`, `jq`, `git`, `bun`; optional `agentsview` CLI or `AGENTSVIEW_URL` (HTTP) for per-session cost/wall
 - Create a todo list before starting  
 - Ultra and `/colin-review` are independent comment streams  
 - Benchmark with pinned base/head snapshots; never claim improvement from unvalidated finding count alone  

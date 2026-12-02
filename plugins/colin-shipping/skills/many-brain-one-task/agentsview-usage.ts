@@ -1301,7 +1301,12 @@ Parents are discovered from agent parent_session_id, run-dir mentions, or --pare
             Number.isFinite(sidecarUsage.total_cost_usd)
           ? sidecarUsage.total_cost_usd
           : null
-    if (metaCost != null) {
+    // Subscription-backed OpenCode models can record zero rates for real token usage.
+    const nativeOpenCode = meta.cost_source
+      ? ["occtl", "opencode_v1", "opencode_v2"].includes(meta.cost_source)
+      : /^(?:occtl|opencode(?:-v[12])?)$/.test(meta.actual_harness || harness)
+    const unpricedOpenCode = nativeOpenCode && meta.cost_usd === 0
+    if (metaCost != null && !unpricedOpenCode) {
       costFields.cost_usd = metaCost
       costFields.cost_microdollars = Math.round(metaCost * 1_000_000)
       costFields.has_cost = true
@@ -1394,7 +1399,7 @@ Parents are discovered from agent parent_session_id, run-dir mentions, or --pare
   }
 
   // Rediscover OpenCode sessions by title prefix
-  const discoveredExtra: UsageReport["discovered_extra"] = []
+  const discoveredSessions: UsageReport["discovered_extra"] = []
   if (agentsviewAvailable && titlePrefix) {
     const opencodeSessions = listSessions({
       agent: "opencode",
@@ -1421,14 +1426,14 @@ Parents are discovered from agent parent_session_id, run-dir mentions, or --pare
 
     // Try attach extras to unmatched slots by exact title
     const byTitle = new Map<string, AgentsviewSession>()
-    for (const s of opencodeSessions) {
-      if (s.first_message) byTitle.set(s.first_message, s)
+    for (const s of extras) {
+      if (s.first_message && !byTitle.has(s.first_message)) byTitle.set(s.first_message, s)
     }
 
     for (const row of slots) {
       if (row.has_cost || !row.title) continue
       const s = byTitle.get(row.title)
-      if (!s?.id) continue
+      if (!s?.id || (row.session_id && normalizeSessionId(row.session_id) !== s.id)) continue
       const usage = fetchUsage(s.id)
       if (!usage) continue
       const fields = mapUsageToSlotFields(usage)
@@ -1469,7 +1474,7 @@ Parents are discovered from agent parent_session_id, run-dir mentions, or --pare
       const w = wallSeconds(s.started_at, s.ended_at)
       // Pull compaction/peak for extras via session get
       const sig = fetchSessionGet(s.id)
-      discoveredExtra.push({
+      discoveredSessions.push({
         agentsview_id: fields.agentsview_id || s.id,
         title: s.first_message || null,
         started_at: s.started_at || null,
@@ -1821,17 +1826,8 @@ Parents are discovered from agent parent_session_id, run-dir mentions, or --pare
       ? `${s.actual_model} (parent)`
       : s.actual_model || "unknown",
   )
-  const by_model_slices = rollupSlots(
-    slots.filter((s) => s.role === "slice"),
-    (s) => s.actual_model || "unknown",
-  )
-  const by_role = [
-    rollupRole("parent", parents),
-    rollupRole(
-      "slice",
-      slots.filter((s) => s.role === "slice"),
-    ),
-  ]
+  const by_model_slices = rollupSlots(slices, (s) => s.actual_model || "unknown")
+  const by_role = [rollupRole("parent", parents), rollupRole("slice", slices)]
 
   const starts = slots
     .map((s) => parseIsoMs(s.started_at))
@@ -1885,6 +1881,8 @@ Parents are discovered from agent parent_session_id, run-dir mentions, or --pare
   }
   // Include discovered_extra costs in totals? Yes — they are part of the run but not
   // slot-attributed (retries without meta, etc.)
+  const parentIds = new Set(parents.map(p => p.agentsview_id))
+  const discoveredExtra = discoveredSessions.filter(s => !parentIds.has(s.agentsview_id))
   let extraMicro = 0
   for (const e of discoveredExtra) {
     if (e.has_cost && e.cost_microdollars != null) extraMicro += e.cost_microdollars

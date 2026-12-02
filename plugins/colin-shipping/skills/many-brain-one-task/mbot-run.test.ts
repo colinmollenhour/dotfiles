@@ -161,6 +161,48 @@ describe("Ultra Review version", () => {
   })
 })
 
+test("usage keeps priced, zero and missing costs distinct for OpenCode sessions", () => {
+  const dir = mkdtempSync(join(TMP, "accounting-"))
+  const results = join(dir, "results")
+  mkdirSync(results)
+  const cli = join(dir, "agentsview")
+  writeFileSync(cli, `#!/bin/sh
+case "$2" in
+  list) echo '[]' ;;
+  get) echo '{}' ;;
+  usage)
+    case "$3" in
+      *missing) echo '{"has_cost":false}' ;;
+      *free) echo '{"has_cost":true,"cost":{"microdollars":0}}' ;;
+      *) echo '{"has_cost":true,"cost":{"microdollars":1250000},"peak_context_tokens":64000}' ;;
+    esac ;;
+esac
+`)
+  chmodSync(cli, 0o755)
+  for (const [id, source, amount] of [
+    ["priced", "opencode_v1", 0], ["free", "opencode_v2", 0],
+    ["missing", "occtl", 0], ["native", "opencode_v2", 2], ["other", "agy_json", 0],
+  ] as const) {
+    writeFileSync(join(results, id + ".meta.json"), JSON.stringify({
+      slot: id, actual_model: id, session_id: id === "other" ? undefined : "ses_" + id,
+      cost_source: source, cost_usd: amount,
+    }))
+  }
+  const r = Bun.spawnSync(["bun", SCRIPT, "usage", "--run-dir", dir], {
+    env: { ...process.env, PATH: dir + ":" + process.env.PATH, AGENTSVIEW_URL: "", AGENTSVIEW_SERVER: "" },
+  })
+  expect(r.exitCode).toBe(0)
+  const { slices, totals, by_model_slices } = JSON.parse(r.stdout.toString())
+  const rows = Object.fromEntries(slices.map((s: { slot: string }) => [s.slot, s]))
+  expect(rows.priced).toMatchObject({ cost_usd: 1.25, cost_source: "agentsview", peak_context_tokens: 64000 })
+  expect(rows.free).toMatchObject({ cost_usd: 0, has_cost: true, cost_source: "agentsview" })
+  expect(rows.missing).toMatchObject({ cost_usd: null, has_cost: false })
+  expect(rows.native).toMatchObject({ cost_usd: 2, cost_source: "opencode_v2" })
+  expect(rows.other).toMatchObject({ cost_usd: 0, has_cost: true })
+  expect(by_model_slices).toContainEqual(expect.objectContaining({ actual_model: "other", slots: 1, sessions_matched: 1 }))
+  expect(totals).toMatchObject({ cost_usd: 3.25, sessions_matched: 4, sessions_missing: 1, has_partial_cost: true })
+})
+
 describe("parseIssueBlocks", () => {
   test("reads harness ISSUE blocks", () => {
     const text = `<<<ISSUE>>>
