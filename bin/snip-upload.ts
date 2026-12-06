@@ -18,6 +18,7 @@ const EXT_TO_MIME = {
   '.gif': 'image/gif',
   '.svg': 'image/svg+xml',
   '.avif': 'image/avif',
+  '.mp4': 'video/mp4',
   '.txt': 'text/plain; charset=utf-8',
   '.md': 'text/markdown; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
@@ -792,6 +793,8 @@ Usage:
   snip-upload xclip [options]           Upload clipboard contents (X11 / xclip)
   snip-upload wslclip [options]         Upload clipboard contents (Windows, via WSL)
   snip-upload                           In WSL: same as 'wslclip'
+
+Upload an MP4 as video/mp4 with snip-upload recording.mp4.
 
 Auto-detected clipboard content (in order):
   image  -> .webp (cwebp converted) or .png (--no-convert)
