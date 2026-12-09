@@ -132,7 +132,7 @@ Complete before/after:
 
 ## Gather
 
-Resolve the title, description, sprint/list, assignee, and workspace fields from the source, existing task, and workspace conventions. Preserve existing metadata on updates unless the request calls for changes. Creation defaults are Task, Normal priority, and Ready to Start. Ask when a required value remains unresolved, including destination, ownership, or classification when it would change routing or meaning.
+Resolve the title, description, sprint/list, assignee, and workspace fields from the source, existing task, and workspace conventions. Preserve existing metadata on updates unless the request calls for changes. Creation defaults are Task, Normal priority, and Ready to Start. Priorities are Urgent (1), High (2), Normal (3), and Low (4). For the sprint or list, prefer a list ID, or `sprint:current`. Value Stream options include Bug, Internal Enhancement, External Enhancement, Differentiator, and Must Have. Requested By/Affects Clients applies to client-reported work only. Ask when a required value remains unresolved, including destination, ownership, or classification when it would change routing or meaning.
 
 ## Task type vs Value Stream
 
@@ -263,7 +263,19 @@ After `cup create`, `task-sync init` the new id, write CUFM, then `push`. Update
 
 Re-fetch the task with `cup task <id>` and compare the persisted content with the source ledger. Verify exact quantities, names, required behavior and constraints, verification scenarios, workspace fields, and unresolved decisions. Confirm that each requirement appears where it can be acted on and that the house voice survived serialization. Use rendered output to check rich CUFM blocks.
 
-Fix discrepancies and re-fetch. If the same discrepancy persists, inspect the workflow or serialization and report the remaining mismatch if no safe correction is available.
+Fix discrepancies, `push` again, and re-fetch. Do not report success until the persisted task passes. If the same discrepancy persists, inspect the workflow or serialization, and report the task as failing the audit with the remaining mismatch if no safe correction is available.
+
+The audit exists to catch transformations such as these, each of which reads as a fair summary and loses a requirement:
+
+| Source requirement | Invalid task wording |
+|--------------------|----------------------|
+| Payloads from 0 B through 1 GiB | "Large payloads" |
+| Exponential backoff with jitter | "Retries with backoff" |
+| Sidecar, bucket, IAM, alerts, and lookup CLI are required | Listed only as "discovery targets" |
+| PHP must never receive archive credentials | "Use restricted credentials" |
+| Test through real S3-compatible and telemetry pipelines | "Add unit tests" |
+
+Also check that required work appears in acceptance criteria or explicit subtasks rather than only in background prose, and that each unresolved decision is still visibly unresolved with its recommendation and two real alternatives.
 
 ## Report
 
