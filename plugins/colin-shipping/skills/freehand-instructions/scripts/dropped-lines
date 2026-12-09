@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# List the text lines that existed under a path at a base ref and no longer
+# exist anywhere under that path in the working tree.
+#
+# A line moved to another file under the same path is not reported. A line
+# that was reworded or re-wrapped is reported, so the reader can judge whether
+# its meaning survived.
+set -euo pipefail
+export LC_ALL=C
+
+usage() {
+  cat <<'EOF'
+Usage: dropped-lines [--base <ref>] <path>...
+
+List the lines each path lost since <ref> (default: HEAD). A path is a file
+such as AGENTS.md or a directory such as a skill folder; a directory is
+compared as a whole, so content moved between its files is not reported.
+
+Examples:
+  dropped-lines plugins/demo/skills/my-skill
+  dropped-lines --base HEAD~1 AGENTS.md plugins/demo/skills/my-skill
+
+Exit status: 0 when the comparison ran, 2 on a usage or git error.
+EOF
+}
+
+base=HEAD
+paths=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -h|--help) usage; exit 0 ;;
+    --base) [ $# -ge 2 ] || { echo "dropped-lines: --base needs a ref" >&2; exit 2; }
+            base=$2; shift 2 ;;
+    --base=*) base=${1#--base=}; shift ;;
+    --) shift; while [ $# -gt 0 ]; do paths+=("$1"); shift; done ;;
+    -*) echo "dropped-lines: unknown option $1" >&2; usage >&2; exit 2 ;;
+    *) paths+=("$1"); shift ;;
+  esac
+done
+[ ${#paths[@]} -gt 0 ] || { usage >&2; exit 2; }
+
+git rev-parse --verify --quiet "$base^{commit}" >/dev/null \
+  || { echo "dropped-lines: not a commit: $base" >&2; exit 2; }
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+# Trim surrounding whitespace, drop blank lines, and deduplicate.
+normalize() {
+  sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' | grep -v '^$' | sort -u || true
+}
+
+for path in "${paths[@]}"; do
+  path=${path%/}
+  top=$(git -C "$(dirname -- "$path")" rev-parse --show-toplevel 2>/dev/null) \
+    || { echo "dropped-lines: not inside a git repository: $path" >&2; exit 2; }
+  rel=$(realpath -m --relative-to="$top" -- "$path")
+
+  : > "$tmp/old.raw"
+  : > "$tmp/new.raw"
+
+  # Every text file under the path at the base ref.
+  while IFS= read -r -d '' file; do
+    git -C "$top" show "$base:$file" > "$tmp/blob"
+    if grep -Iq . "$tmp/blob" 2>/dev/null; then
+      cat "$tmp/blob" >> "$tmp/old.raw"
+      printf '\n' >> "$tmp/old.raw"
+    fi
+  done < <(git -C "$top" ls-tree -r -z --name-only "$base" -- "$rel")
+
+  # Every text file under the path now, tracked or not.
+  if [ -e "$path" ]; then
+    while IFS= read -r -d '' file; do
+      if grep -Iq . "$file" 2>/dev/null; then
+        cat "$file" >> "$tmp/new.raw"
+        printf '\n' >> "$tmp/new.raw"
+      fi
+    done < <(find "$path" -type f -print0)
+  fi
+
+  normalize < "$tmp/old.raw" > "$tmp/old"
+  normalize < "$tmp/new.raw" > "$tmp/new"
+  comm -23 "$tmp/old" "$tmp/new" > "$tmp/dropped"
+
+  printf '=== %s: %s of %s lines at %s are gone\n' \
+    "$rel" "$(wc -l < "$tmp/dropped" | tr -d ' ')" "$(wc -l < "$tmp/old" | tr -d ' ')" "$base"
+  cat "$tmp/dropped"
+done

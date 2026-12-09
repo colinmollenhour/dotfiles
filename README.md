@@ -390,7 +390,7 @@ Claude loads these automatically when a task matches, or you can reference them 
 - **`cli-design`** — Design and review CLIs against `clig.dev` guidelines: flags, help text, errors, and scriptability.
 - **`docs-writer`** — Write or restructure technical docs against Diataxis, Google, Microsoft, and Write the Docs style guides.
 - **`skill-writer`** — Author new `.claude` skills with correct frontmatter and structure.
-- **`freehand-instructions`** — Simplify existing `AGENTS.md` or `SKILL.md` files while preserving project rules and workflow contracts. Run `/freehand-instructions <path>` in Claude Code or use `$freehand-instructions` in Codex. Add `review only` to preview edits.
+- **`freehand-instructions`** — Simplify existing `AGENTS.md` or `SKILL.md` files while preserving project rules and workflow contracts. Run `/freehand-instructions <path>` in Claude Code or use `$freehand-instructions` in Codex. Add `review only` to preview edits. It leaves deliverable requirements, cost boundaries, and observed facts in place, and its `scripts/dropped-lines` helper lists every line a rewrite removed so each one can be accounted for.
 
 ### Frameworks and stacks
 
