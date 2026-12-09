@@ -24,8 +24,11 @@ review services exist here.
   capability for the current pipeline.
 - Where a watcher cannot cover the needed state, refresh a compact snapshot
   after a wait informed by recent job durations, the current state, and the
-  harness limits. Keep one owner and use each wake to gather evidence that
-  could change the next action.
+  harness limits. Checks that finish in a few minutes have been well served
+  by waits of 30–60 seconds; long pipelines deserve longer ones. Keep one
+  owner and use each wake to gather evidence that could change the next
+  action. Do not write another polling script, stack watchers, or hold the
+  conversation for minutes in a foreground command.
 - Keep user updates concise and periodic while working; do not post repeated
   waiting comments to the PR/MR. On rate limiting, honor the server's reset or
   retry time and pause requests; on permission/authentication failure, report
