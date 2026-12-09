@@ -68,7 +68,10 @@ everything, and the adversarial pass after them did the real filtering. Once per
 3. The adjudicator tries to **refute** each cluster against the source at head. Status is exactly
    `confirmed` | `rejected` (concrete refutation) | `unresolved` (names the missing instrument). A
    severity disagreement is `confirmed` at the corrected severity. Never reject for single-model
-   or lack of consensus. No nested subagents.
+   or lack of consensus. No nested subagents. A cluster whose behavior is identical at the base and
+   whose reach the diff does not widen is `rejected`, citing the base evidence; one the diff newly
+   exposes stays `confirmed`. For a confirmed `low`, rewrite the `fix` to the smallest correction:
+   no new tests, persisted state, locks, transactions, refactors, or documentation.
 4. If an adjudicator rejects ≥90% or confirms 100% of a batch of 8+, re-check its medium-and-above
    verdicts yourself against the source and record each override. Do not add another fleet pass.
 5. **Convergence early exit:** If Round 1 confirms 0 high or critical severity issues (only low-severity or clean), stop immediately and publish findings. Do not launch Round 2 or Round 3.

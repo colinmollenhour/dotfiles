@@ -1,5 +1,5 @@
 {
   "product": "Ultra Review",
-  "version": "0.10",
-  "notes": "Merits checks scope and proportionality against the linked task and the summary carries a Scope verdict; fixes are sized to severity."
+  "version": "0.11",
+  "notes": "Discovery raises only what the diff causes or newly exposes; low-severity fixes are minimal and craft no longer raises test or documentation findings."
 }
