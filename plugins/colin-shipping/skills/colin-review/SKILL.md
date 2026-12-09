@@ -39,7 +39,13 @@ Resolve current-branch reviews using the appropriate platform CLI skill.
 
 ## Review execution
 
-Review directly in the current agent context and attribute results to `AI reviewer`. Multi-model review is available via `/colin-ultra-review` if the user asks to switch.
+Run this as a single standard review in the current agent context. This is a cost boundary, not a suggestion:
+
+- Do **not** load or use the `many-brain-one-task` / MBOT skill
+- Do **not** launch any `colin-mbot-*` subagents
+- Do **not** fan out across multiple models or agents
+- If the user names models or agents, tell them that multi-model review is reserved for `/colin-ultra-review` and continue with this single-review workflow unless they ask to switch commands
+- Use `AI reviewer` as the reviewer attribution in summaries and posted comments
 
 ## Re-review Mode
 
@@ -73,21 +79,27 @@ Stop if:
 
 For git diff mode, skip pre-flight entirely.
 
-### Scope and evidence
+### Step 2: Scope and Evidence
 
-Use local Git to inspect the reviewed diff. Skip generated, vendored, and bulk fixture files unless they contain relevant behavior. For large reviews, use a file index and inspect coherent groups of changes as they become relevant. Follow affected callers, contracts, or cross-file dependencies when a finding depends on them. Report material coverage gaps, including large changes you could only sample.
+Use local Git to inspect the reviewed diff, starting from `git diff --stat <base>...<head>` so the file list and sizes are known before any large hunk is loaded. Skip generated files, vendored and dependency directories, lock files, minified or built artifacts, and bulk fixture or data dumps unless they contain relevant behavior. For large reviews, inspect coherent groups of changes, keeping files that depend on each other together. Follow affected callers, contracts, or cross-file dependencies when a finding depends on them.
 
-### Context
+Report the scope in one line before reviewing, and add any material coverage gap, including a large change you could only sample:
 
-Read the repository instructions that apply to the changed paths. Consult prior reviews in re-review mode and use linked requirements from the request when they inform expected behavior. Use available ClickUp, Intercom, or Sentry integrations for linked records when helpful. Keep private source context out of published comments.
+```text
+Triage: <N> files, <M> excluded (<reasons>), reviewing <N-M> files (<L> diff lines)
+```
+
+### Step 3: Gather Context
+
+Read the repository instructions that apply to the changed paths: the repo-root `AGENTS.md` and any `AGENTS.md` in directories containing reviewed files or their parents. Consult prior reviews in re-review mode and use linked requirements from the request when they inform expected behavior. Links in the title, description, or linked tasks to ClickUp tasks, Intercom conversations, or Sentry issues can be read through the matching integration when it is available. Keep private source context out of published comments.
 
 ### Step 4: Review the Changes
 
 Review the affected behavior with the relevant diff, surrounding source, and linked requirements. For large reviews, keep validated findings and precise evidence pointers in scratch notes so the entire diff need not stay in active context.
 
-- Instruction: "If you propose a literal patch as the fix, format it per the loaded platform skill's Committable Suggestion Blocks rules — the body's line count MUST equal the lines being replaced at the comment's anchor. On GitLab, multi-line replacements REQUIRE the explicit `` ```suggestion:-N+M `` range modifier. If you cannot be precise about the replacement range, return a prose description with a fenced ` ``` ` example block instead of a `` ```suggestion `` block."
+If you propose a literal patch as the fix, format it per the loaded platform skill's Committable Suggestion Blocks rules — the body's line count MUST equal the lines being replaced at the comment's anchor. On GitLab, multi-line replacements REQUIRE the explicit `` ```suggestion:-N+M `` range modifier. If you cannot be precise about the replacement range, return a prose description with a fenced ` ``` ` example block instead of a `` ```suggestion `` block.
 
-Return issues tagged with `AI reviewer`.
+Tag issues with `AI reviewer`.
 
 Review focus:
 - `AGENTS.md` compliance for applicable paths only
