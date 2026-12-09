@@ -1,5 +1,5 @@
 {
   "product": "Ultra Review",
-  "version": "0.9",
-  "notes": "Every review summary includes a collapsible list of confirmed findings beyond the inline comments."
+  "version": "0.10",
+  "notes": "Merits checks scope and proportionality against the linked task and the summary carries a Scope verdict; fixes are sized to severity."
 }

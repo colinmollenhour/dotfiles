@@ -9,7 +9,7 @@ argument-hint: "[PR/MR number, URL, or git description] [agents] [--roles=csv] [
 
 # Ultra Code Review
 
-Current version: **Ultra Review 0.9**. Identity lives in `many-brain-one-task/ultra-review-version.json` and is frozen by `mbot-run init` into `STATE.json` as `ultra_review`. Use `ultra_review.header` / `ultra_review.label` verbatim on every published comment and on `prepared-summary.md`. Do not invent, omit, or bump the version in the parent session. Bump the JSON when the control plane, roles, validation contract, or publication format changes.
+Current version: **Ultra Review 0.10**. Identity lives in `many-brain-one-task/ultra-review-version.json` and is frozen by `mbot-run init` into `STATE.json` as `ultra_review`. Use `ultra_review.header` / `ultra_review.label` verbatim on every published comment and on `prepared-summary.md`. Do not invent, omit, or bump the version in the parent session. Bump the JSON when the control plane, roles, validation contract, or publication format changes.
 
 Multi-model bug review. Discovery is recall-oriented; an independent evidence pass protects publication precision. **Parent is a thin control plane** — disk under `.tmp/ultra-<id>/` is durable memory.
 
@@ -30,7 +30,7 @@ Resolve `CLAUDE_SKILL_DIR` to the directory containing this `SKILL.md`, whether 
 |---|---|
 | GitLab MR gather | `bun …/glab-cli/mr-context.ts --project G/R --mr N --out-dir .tmp/ultra-N/mr-context` |
 | GitHub PR gather | `bun …/gh-cli/pr-context.ts --repo O/R --pr N --out-dir .tmp/ultra-N/pr-context` |
-| Init run | `bun …/many-brain-one-task/mbot-run.ts init --run-dir .tmp/ultra-N` — prints and freezes `ultra_review` (`label`: `Ultra Review 0.9`) |
+| Init run | `bun …/many-brain-one-task/mbot-run.ts init --run-dir .tmp/ultra-N` — prints and freezes `ultra_review` (`label`: `Ultra Review 0.10`) |
 | Skill version | `bun …/mbot-run.ts version` |
 | Assemble prompts | `bun …/many-brain-one-task/assemble-prompts.ts --append context/bucket.md --out-dir prompts role.md:slot.full.md …` |
 | Build merits | `bun …/many-brain-one-task/build-merits.ts --run-dir .tmp/ultra-N` (joins roles/merits.md + context without auto issue-form) |
@@ -110,7 +110,7 @@ Skip only when genuinely N/A (prose-only → skip state; no interface change →
 - `roles/contracts.md` — callers, schema, deploy compatibility  
 - `roles/failure.md` — adversarial + **scale/cost** (both required)  
 - `roles/craft.md` — dead code, duplication, false comments, coverage  
-- `roles/merits.md` — design worth; verdict vocabulary: `sound` \| `sound with reservations` \| `questionable` \| `should not land as designed`  
+- `roles/merits.md` — design worth plus scope and proportionality against the linked task; verdict vocabulary: `sound` \| `sound with reservations` \| `questionable` \| `should not land as designed`, plus a `SCOPE:` verdict  
 - `roles/integration.md` — cross-bucket E2E  
 
 ## Re-review and convergence
@@ -124,6 +124,7 @@ Skip only when genuinely N/A (prose-only → skip state; no interface change →
 - Later rounds: **integration-only** unless new subsystem enters scope  
 - Do **not** skip rounds 2–N because HEAD was unchanged — the SHA publication gate is a separate check at the end of a round, not a substitute for convergence. Stop when a later round adds no new confirmed issue, or the cap is hit.
 - `--re-review`: delta-first (`last-reviewed-sha...head` from latest `**AI Ultra Review` header, version optional) + one full-state integration; `--full` forces full grid  
+- `--re-review` also runs one merits participant on the delta for scope only, with `context/task.md` and the titles and severities of the earlier findings. It classifies each new commit as answering a finding, required by the task, a bundled fix, or extra, and flags fixes larger than their finding warrants. Report it under `## Scope` with the cumulative line counts.
 
 ## Process
 
@@ -152,11 +153,13 @@ Roles / Skipped / Buckets / Rounds / Allocation / Thread budget
 
 Write under `context/`: instruction files, PR/MR description, prior ultra findings (not for merits), callers/schemas/tests. Merits context file **omits** prior review comments.
 
+Write the linked task to `context/task.md` and include it in the merits context: the requirement, acceptance criteria, and any decisions recorded in its comments or replies. Find it in the description, branch name, and commit subjects (ClickUp `DEV-1234` or task URL via `cup task` / `cup comments` / `cup replies`; GitHub or GitLab issue via `gh` / `glab`). When none is linked or it cannot be fetched, record that in `context/task.md` so merits judges scope against the description's stated goal.
+
 ### 6. Discovery
 
 For each bucket × role, prompts = role file + bucket index (assemble-prompts). Discovery contract:
 
-> Scope is behavior introduced/changed by this diff. Inspect unchanged callers/callees/schemas/migrations/tests when needed. Optimize for candidate recall. Each candidate: agent, role, file+anchor, severity, confidence, invariant, path+trigger, harm, evidence, fix.
+> Scope is behavior introduced/changed by this diff. Inspect unchanged callers/callees/schemas/migrations/tests when needed. Optimize for candidate recall. Each candidate: agent, role, file+anchor, severity, confidence, invariant, path+trigger, harm, evidence, fix. Size each fix to the finding's severity and exposure (see `roles/issue-form.md`).
 
 Launch harness slots with `mbot-run launch`. Launch external Agent slots in parallel with Write-to-path + ≤500-char return.
 
@@ -227,11 +230,14 @@ Publication headings (verbatim, no numeric prefixes; merits verdict on the `## M
 
 ```text
 ## Merits — <verdict>
+## Scope — <in scope | minor creep | split or justify | over-built>
 ## Rejected on validation — recorded so they are not re-raised
 ## Open questions
 ```
 
-Merits: ≤3 items, one paragraph each; on split verdicts use the least favourable and report the split. Rejected register: ≤12 rows, only re-raise-worthy claims with concrete refutation; call out invented symbols/lines. Open questions: one line per unresolved candidate that needs a missing instrument.
+Merits: ≤3 items, one paragraph each; on split verdicts use the least favourable and report the split.
+Scope: the merits scope table, merged across participants (the least favourable scope verdict wins; report a split). Keep rows for the task's areas and every flagged area, at most 8. When the verdict is `split or justify` or `over-built`, also list it first in the summary's lead paragraph and ask the author to reply with a split, a trim, or a justification before merge. Scope is not a severity-ranked finding and is never posted inline.
+Rejected register: ≤12 rows, only re-raise-worthy claims with concrete refutation; call out invented symbols/lines. Open questions: one line per unresolved candidate that needs a missing instrument.
 
 #### Wall time
 
@@ -274,7 +280,7 @@ Call out under run accounting:
 - Compactions: total + mid-task counts per model (from agentsview `session get`)
 - Distinct `--out` paths and any clobber/recovery/remap events
 
-`run-summary.json` must also record: `ultra_review` (from `STATE.json`), `size_tier`, `reviewable_lines`, `buckets`, `participants`, `bucket_slots` (`buckets × ((3 × participants) + 1)` in `medium`/`standard`, `participants` in `small`), `merits_slots`, `integration_slots`, `planned_primary_slots`, with retries/timeouts/incomplete/auxiliary slots counted separately so they do not inflate the planned primary total.
+`run-summary.json` must also record: `ultra_review` (from `STATE.json`), `scope_verdict`, `size_tier`, `reviewable_lines`, `buckets`, `participants`, `bucket_slots` (`buckets × ((3 × participants) + 1)` in `medium`/`standard`, `participants` in `small`), `merits_slots`, `integration_slots`, `planned_primary_slots`, with retries/timeouts/incomplete/auxiliary slots counted separately so they do not inflate the planned primary total.
 
 **Scoring hygiene:** exit 124 with a complete `.out` = completed; re-stat before marking incomplete; retry + original both score if both rich; self-duplicates of an already-posted finding affect thread counts only, not Unique/Shared.
 
@@ -286,10 +292,10 @@ Git-diff / `--no-post`: display only.
 No confirmed: single summary comment with `**AI Ultra Review <version>**` header.  
 Post eligible findings inline in severity order, with at most **eight low-severity inline comments**. Verify which comments exist before finalizing the additional findings section.
 
-Header on every inline (`<version>` from `STATE.json` `ultra_review.version`, currently `0.9`):
+Header on every inline (`<version>` from `STATE.json` `ultra_review.version`, currently `0.10`):
 
 ```text
-> **AI Ultra Review 0.9** · Commit: <sha> · Severity: <…> · Role: <…> · Flagged by: <…>
+> **AI Ultra Review 0.10** · Commit: <sha> · Severity: <…> · Role: <…> · Flagged by: <…>
 ```
 
 Severities: `critical` | `high` | `medium` | `low`. Merits has no severity / no inline.  

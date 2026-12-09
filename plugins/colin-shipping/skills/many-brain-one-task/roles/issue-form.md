@@ -16,5 +16,10 @@ evidence: <file:line and what you read>
 fix: <smallest correction>
 <<<END>>>
 
+Size `fix` to the severity and the path's exposure. For a low-severity finding on a rare,
+one-time, or operator-run path, documenting a known limitation is a valid fix. Propose a new
+table, persisted job state, retry or backoff machinery, lock, or UI only when the harm
+justifies its ongoing cost, and say why.
+
 End the review with `VERDICT: <n> candidates` in the **final assistant message**.
 Zero candidates is allowed only after you opened the changed files.
