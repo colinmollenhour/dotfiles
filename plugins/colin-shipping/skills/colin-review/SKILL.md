@@ -37,15 +37,9 @@ If an argument is provided, resolve it as follows:
 
 Resolve current-branch reviews using the appropriate platform CLI skill.
 
-## Review Execution
+## Review execution
 
-Run this as a single standard review in the current agent context.
-
-- Do **not** load or use the `many-brain-one-task` / MBOT skill
-- Do **not** launch any `colin-mbot-*` subagents
-- Do **not** fan out across multiple models or agents
-- If the user names models or agents, tell them that multi-model review is reserved for `/colin-ultra-review` and continue with this single-review workflow unless they ask to switch commands
-- Use `AI reviewer` as the reviewer attribution in summaries and posted comments
+Review directly in the current agent context and attribute results to `AI reviewer`. Multi-model review is available via `/colin-ultra-review` if the user asks to switch.
 
 ## Re-review Mode
 
@@ -55,7 +49,7 @@ If `--re-review` is active, review only the new changes since the last review.
 - Gather prior review comments and extract the last reviewed commit SHA from the most recent `**AI Code Review**` header (format: `· Commit: <sha>`)
 - If no prior header with a SHA is found, fall back to the earliest reviewed version/SHA available from the platform
 - Compute the incremental diff between the last reviewed SHA and the current HEAD of the PR/MR branch
-- Give agents the incremental diff as primary input, and the full diff as background only
+- Use the incremental diff as primary evidence and consult the earlier diff when needed
 - Do not re-flag issues already covered by prior comments unless they remain unresolved and are still relevant
 - If no new issues are found, use a re-review summary comment that says no new issues were found in the latest changes
 
@@ -79,78 +73,18 @@ Stop if:
 
 For git diff mode, skip pre-flight entirely.
 
-### Step 2: Triage, Filter, and Bucket
+### Scope and evidence
 
-Generate the file list and per-file changed-line counts **locally** using:
+Use local Git to inspect the reviewed diff. Skip generated, vendored, and bulk fixture files unless they contain relevant behavior. For large reviews, use a file index and inspect coherent groups of changes as they become relevant. Follow affected callers, contracts, or cross-file dependencies when a finding depends on them. Report material coverage gaps, including large changes you could only sample.
 
-```bash
-git diff --stat <base>...<head>
-```
+### Context
 
-Do not read the full diff yet.
-
-**Exclusions.** Remove the following before bucketing:
-- Generated files
-- Vendored or dependency directories: `vendor/`, `node_modules/`, `.yarn/`, `dist/`, `build/`, `.next/`, `__pycache__/`, `.venv/`, `third_party/`
-- Lock files and built artifacts: `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `go.sum`, `composer.lock`, `Gemfile.lock`, `Cargo.lock`, `poetry.lock`, `*.min.js`, `*.min.css`, `*.map`
-- Test fixture data dumps and other large non-code blobs: `sample_data.sql`, `*_fixture.sql`, `*.dump`, `*.ndjson`, `*.parquet`, `*.tar`, `*.tar.gz`, `*.zip`, `*.bin`; also any `*.sql` file that is clearly a data dump rather than a migration
-- Any single-file change larger than `5000` lines (fallback catch for anything the patterns above missed)
-
-**Bucketing.** Let `T` be the total changed-line count across the filtered file set.
-
-- If `T ≤ 5000`: one bucket containing all filtered files. A single bucket can run up to 5000 lines without splitting.
-- Otherwise, split into `K = ⌈T / 4000⌉` buckets, targeting ~`T/K` lines each (roughly 3000–4000 per bucket). Worked examples: 7000 → 2 buckets of ~3500; 10000 → 3 buckets of ~3333; 13000 → 4 buckets of ~3250. **Minimize `K`** — do not over-split.
-
-When splitting, use directory-aware packing:
-  1. Group files by top-level directory (first path segment, e.g. `apps/web/`, `packages/core/`, `migrations/`). Keeping related files together preserves cross-file context for each reviewer.
-  2. If a group exceeds the per-bucket cap, subdivide it by second-level directory first; only split a single directory across buckets as a last resort.
-  3. Pack groups greedily, starting a new bucket only when the next group would push the current bucket past ~`T/K` lines.
-  4. Keep the computed `K` unless a single file exceeds the per-bucket cap — in that rare case, it gets its own bucket and `K` grows by one.
-
-**Materialize per-bucket diffs locally** — only after bucketing, and only for files in a bucket:
-
-```bash
-git diff <base>...<head> -- <files-in-bucket>
-```
-
-Do not read files that are not in any bucket.
-
-Report triage and bucketing:
-
-```text
-Triage: <N> files, <M> excluded (<reasons>), reviewing <N-M> files (<L> diff lines)
-Buckets: <K> (single bucket up to 5000 lines; otherwise ~3000 per bucket via K=⌈T/4000⌉)
-  1. <file count> files, <line count> lines — <top-level dirs>
-  ...  (list per-bucket breakdown only when K > 1)
-```
-
-### Step 3: Gather Context
-
-Launch context gathering in parallel:
-1. Find all relevant `AGENTS.md` files:
-   - The repo-root `AGENTS.md`, if present
-   - Any `AGENTS.md` in directories containing reviewed files or their parents
-2. Summarize the diff/PR/MR
-3. If `--re-review`, gather prior comments and the incremental diff
-4. Gather external context from URLs in the title, description, or linked tasks/issues when the matching MCP is available
-
-Supported external context:
-- `clickup.com/t/<task_id>` via `mcp__clickup__*`
-- `app.intercom.com/*/conversation/<id>` via `mcp__Intercom__get_conversation`
-- `*.sentry.io/issues/<issue_id>` via `mcp__Sentry__get_issue_details`
-
-Pass external summaries to review agents, but do not post them as comments.
+Read the repository instructions that apply to the changed paths. Consult prior reviews in re-review mode and use linked requirements from the request when they inform expected behavior. Use available ClickUp, Intercom, or Sentry integrations for linked records when helpful. Keep private source context out of published comments.
 
 ### Step 4: Review the Changes
 
-Run one review pass per bucket. Bucket passes execute **sequentially** to bound total cost.
+Review the affected behavior with the relevant diff, surrounding source, and linked requirements. For large reviews, keep validated findings and precise evidence pointers in scratch notes so the entire diff need not stay in active context.
 
-For each bucket, review the bucket directly in the current agent context. Use no MBOT skill and no `colin-mbot-*` subagents. Use:
-- **Only the current bucket's diff** as the primary review target
-- A one-line summary of the other buckets' scopes (top-level dirs + line counts) so agents know what they are *not* seeing in this pass — instruct them not to flag issues that would require cross-bucket context they don't have
-- Relevant `AGENTS.md` context (for files in the current bucket and their parents)
-- Any external context
-- In re-review mode: prior comments plus incremental diff as primary context
 - Instruction: "If you propose a literal patch as the fix, format it per the loaded platform skill's Committable Suggestion Blocks rules — the body's line count MUST equal the lines being replaced at the comment's anchor. On GitLab, multi-line replacements REQUIRE the explicit `` ```suggestion:-N+M `` range modifier. If you cannot be precise about the replacement range, return a prose description with a fenced ` ``` ` example block instead of a `` ```suggestion `` block."
 
 Return issues tagged with `AI reviewer`.
@@ -174,9 +108,9 @@ If confidence is low, do not flag the issue.
 
 ### Step 5: Validate and Deduplicate
 
-For each issue across all buckets, perform a validation pass in the current agent context and keep only issues confirmed with high confidence.
+Validate every candidate finding against the source and keep findings confirmed with high confidence.
 
-- Merge duplicate issues across buckets (same file:line and same root cause = one issue)
+- Merge duplicate issues (same file:line and same root cause = one issue)
 - Preserve reviewer attribution on merged issues
 - Keep validation notes unless `--no-summary` is active
 - For any issue whose proposed fix includes a `` ```suggestion `` block, verify the block satisfies the platform skill's Committable Suggestion Blocks rules (line counts match the anchor range; on GitLab the `:-N+M` modifier is present when the replacement spans more than one line). If the block is malformed and cannot be corrected with high confidence, downgrade the fix to a prose description before posting.
@@ -185,7 +119,7 @@ For each issue across all buckets, perform a validation pass in the current agen
 
 Skip this step if `--no-summary` is active.
 
-Summarize the total issues found, the issues kept after validation, any issues discarded as false positives, and the files/buckets reviewed. Do not include model comparisons.
+Summarize the total issues found, the issues kept after validation, any issues discarded as false positives, and the review coverage. Do not include model comparisons.
 
 ### Step 7: Post or Display Results
 

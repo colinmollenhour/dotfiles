@@ -1,7 +1,7 @@
 ---
 name: clickup-task-authoring
 disable-model-invocation: true
-description: 'Author a ClickUp task from a conversation, plan, review, incident, or spec as CUFM via cup task-sync. Covers the source-fidelity ledger, the house voice for task copy (plain verbs, declarative mood, paragraphs over lists, 5% length budget), rich description structure (banners, toggles, mermaid, tldraw, tables), open-decision blocks (question, AI Recommendation, two alternatives), title conventions, workspace Value Stream / Requested By / Bug-type rules, and the post-write audit. Use when creating or updating ClickUp task content (file a bug, write a ticket, turn this into a task). Load the clickup skill from `cup skill` for CUFM syntax and task-sync flags. Workspace IDs come from `cup` or a project ClickUp skill. Formerly clickup-tasks.'
+description: 'Author or update ClickUp task content from a conversation, plan, incident, review, or spec. Preserves source requirements and workspace conventions in CUFM via cup task-sync.'
 ---
 
 # ClickUp task authoring
@@ -132,17 +132,7 @@ Complete before/after:
 
 ## Gather
 
-Ask if any of these are missing:
-
-1. **Task name** — concise title (see naming below)
-2. **Task Type** — Task (default) or Bug. This is **not** Value Stream.
-3. **Description** — user story, problem, and/or solution
-4. **Sprint/List** — e.g. "Sprint 119"; prefer a list ID, or `sprint:current`
-5. **Priority** — Urgent (1), High (2), Normal (3), Low (4). Default: Normal
-6. **Status** — default "Ready to Start"
-7. **Assignee**
-8. **Value Stream** — Bug, Internal Enhancement, External Enhancement, Differentiator, Must Have, …
-9. **Requested By/Affects Clients** — RSF, Falcon, PGW, LVLup, Buho, PTAC, All Clients, … (client-reported work only)
+Resolve the title, description, sprint/list, assignee, and workspace fields from the source, existing task, and workspace conventions. Preserve existing metadata on updates unless the request calls for changes. Creation defaults are Task, Normal priority, and Ready to Start. Ask when a required value remains unresolved, including destination, ownership, or classification when it would change routing or meaning.
 
 ## Task type vs Value Stream
 
@@ -271,26 +261,9 @@ After `cup create`, `task-sync init` the new id, write CUFM, then `push`. Update
 
 ## Post-write fidelity audit
 
-After `task-sync push`:
+Re-fetch the task with `cup task <id>` and compare the persisted content with the source ledger. Verify exact quantities, names, required behavior and constraints, verification scenarios, workspace fields, and unresolved decisions. Confirm that each requirement appears where it can be acted on and that the house voice survived serialization. Use rendered output to check rich CUFM blocks.
 
-1. Re-fetch the persisted task (`cup task <id>`).
-2. Compare the persisted description against the internal requirement ledger.
-3. Verify every Required and Constraint item is present without semantic weakening.
-4. Verify exact numeric values, units, names, failure behaviors, security boundaries, and verification scenarios survived serialization.
-5. Verify required work appears in acceptance criteria or explicit subtasks, not only in background prose.
-6. Verify unresolved decisions remain visibly unresolved, each with a recommendation and two real alternatives, separated as above.
-7. Verify the voice held: no metaphor verbs, no imperative-mood sentences, no commentary about the document, no bullet list built from a single contract sentence, and no unrequested punctuation changes.
-7. Amend the CUFM file, `push` again, and re-fetch until the audit passes.
-
-Do not report success until the persisted task passes. Catch transformations such as:
-
-| Source requirement | Invalid task wording |
-|--------------------|----------------------|
-| Payloads from 0 B through 1 GiB | "Large payloads" |
-| Exponential backoff with jitter | "Retries with backoff" |
-| Sidecar, bucket, IAM, alerts, and lookup CLI are required | Listed only as "discovery targets" |
-| PHP must never receive archive credentials | "Use restricted credentials" |
-| Test through real S3-compatible and telemetry pipelines | "Add unit tests" |
+Fix discrepancies and re-fetch. If the same discrepancy persists, inspect the workflow or serialization and report the remaining mismatch if no safe correction is available.
 
 ## Report
 

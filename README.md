@@ -311,7 +311,7 @@ These are skills under `plugins/<plugin>/skills/<name>/SKILL.md`. Typing `/colin
 
 Both review commands resolve the target the same way. Pass no argument to review the open PR or MR for your current branch. Otherwise the target accepts: a PR or MR URL or number, `last N commits`, `whole repo`, `branch NAME`, or a Git rev spec like `SHA..SHA`.
 
-**`/colin-review [target] [flags]`** — standard single-agent review. Triages, buckets large diffs (≤ 5,000 lines runs as a single pass; otherwise ~3,000-line buckets grouped by top-level directory), reviews each bucket directly, validates and deduplicates issues, posts inline comments, and applies the `:Reviewed-By-AI` label. It does not use MBOT or `colin-mbot-*` agents; use `/colin-ultra-review` for multi-model fan-out.
+**`/colin-review [target] [flags]`** — standard single-agent review. Reviews related changes together, validates and deduplicates issues, posts inline comments, and applies the `:Reviewed-By-AI` label. It does not use MBOT or `colin-mbot-*` agents; use `/colin-ultra-review` for multi-model fan-out.
 
 | Flag | Effect |
 |---|---|
@@ -390,6 +390,7 @@ Claude loads these automatically when a task matches, or you can reference them 
 - **`cli-design`** — Design and review CLIs against `clig.dev` guidelines: flags, help text, errors, and scriptability.
 - **`docs-writer`** — Write or restructure technical docs against Diataxis, Google, Microsoft, and Write the Docs style guides.
 - **`skill-writer`** — Author new `.claude` skills with correct frontmatter and structure.
+- **`freehand-instructions`** — Simplify existing `AGENTS.md` or `SKILL.md` files while preserving project rules and workflow contracts. Run `/freehand-instructions <path>` in Claude Code or use `$freehand-instructions` in Codex. Add `review only` to preview edits.
 
 ### Frameworks and stacks
 

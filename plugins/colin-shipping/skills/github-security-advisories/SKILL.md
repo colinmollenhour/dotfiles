@@ -16,7 +16,7 @@ Use this skill for end-to-end GitHub Security Advisory (GHSA) handling: validate
 - Name GHSA remotes after the advisory ID, e.g. `GHSA-hfqq-c3qm-38x8`, not generic names like `ghsa`.
 - Ask before pushing if the user has not provided the GHSA private fork URL or advisory ID.
 - Keep proof-of-concept details appropriate to the audience. Use full detail for private advisory drafts; recommend softened details for public advisories if useful.
-- Use `TodoWrite` to track each workflow stage.
+- For work that spans sessions, keep a private checkpoint with the advisory ID, patch state, verification, and pending decisions.
 
 ## Workflow
 

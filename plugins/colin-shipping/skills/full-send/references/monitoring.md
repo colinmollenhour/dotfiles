@@ -17,16 +17,15 @@ review services exist here.
   reliably wakes this same task. Remove it when handing off or asking a
   blocking question. Do not end a turn expecting a wake the harness does not
   support.
-- Otherwise use the platform CLI's check/pipeline watch in a background command
-  and inspect it with short tool waits. On GitHub, `gh pr checks <N> --watch
-  --interval 30` watches checks; it does **not** watch review threads or
-  establish the complete gate. On GitLab use the installed `glab` version's
-  pipeline watch/live command, scoped to the MR's current pipeline.
-- Between waits, refresh review state, head, target, and mergeability with the
-  platform context helper or a compact API snapshot. If no native/CLI watcher
-  covers the needed state, use one 30–60 second scheduled wait between
-  snapshots. Do not create another polling script, stack watchers, or block
-  the conversation for minutes in a foreground command.
+- Otherwise use a platform CLI watch or background wait scoped to the current
+  head or pipeline. For example, `gh pr checks <N> --watch` observes GitHub
+  checks. Review threads, approvals, target, and mergeability still need a
+  platform context refresh. For GitLab, use the installed CLI's watch/live
+  capability for the current pipeline.
+- Where a watcher cannot cover the needed state, refresh a compact snapshot
+  after a wait informed by recent job durations, the current state, and the
+  harness limits. Keep one owner and use each wake to gather evidence that
+  could change the next action.
 - Keep user updates concise and periodic while working; do not post repeated
   waiting comments to the PR/MR. On rate limiting, honor the server's reset or
   retry time and pause requests; on permission/authentication failure, report

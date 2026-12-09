@@ -7,47 +7,11 @@ description: Conceive and build thoughtful interactive animated visualizations u
 
 Conceive the right visual explanation before building a deterministic UI simulation. Adapt to the host project's stack and conventions; do not introduce a framework solely for a visualization.
 
-## Workflow
+## Concept design
 
-1. Inspect the framework, styling system, animation packages, component conventions, target page, test commands, and nearby visualizations worth matching.
-2. Establish the explanatory insight and system truth. Research or ask one focused question rather than inventing behavior.
-3. Complete the concept-design process below. Do not choose geometry or implementation during divergence.
-4. Model entities, invariants, events, named phases, failure branches, inputs, and the meaningful terminal state.
-5. Choose the medium, author desktop and compact layouts, then implement deterministic state and motion.
-6. Add controls, accessibility, reduced motion, viewport suspension, and deterministic frame selection.
-7. Run project checks and inspect the result in a real browser across phases, interactions, and viewport sizes.
+Use the existing project stack and verify the behavior the visual explains. Define what the viewer should understand and which visible change demonstrates it. Identify the entities, invariants, adjustable inputs, and states that support that insight.
 
-## Concept Design
-
-Start with the insight, not the subject:
-
-> After interacting with this visualization, the viewer understands that ___ because ___.
-
-Identify what is invisible, surprising, or counterintuitive in the real system. Decide what changes over time, what must remain stable for orientation, what the eye should follow, and which visual evidence proves the claim.
-
-Generate four substantially different concepts before selecting one. They must use different visual grammars, not cosmetic variations of boxes and arrows. Consider spatial topology, temporal lanes, state transformation, physical metaphor, accumulation or saturation, healthy-versus-failure contrast, and user-controlled simulation.
-
-For each concept briefly specify:
-
-- The visual grammar or metaphor and why it is faithful.
-- What remains fixed, what changes, and what the eye follows.
-- How it represents causality rather than mere chronology.
-- The strongest memorable beat or reveal.
-- A meaningful interaction or counterfactual, if one adds insight.
-- Its main risk of confusion or distortion.
-- Why animation is necessary rather than decorative.
-
-At least one concept must avoid conventional boxes and arrows. When relevant, include one failure/counterfactual concept and one concept where the viewer manipulates a real system variable.
-
-Evaluate the concepts for explanatory power, fidelity, distinctiveness, animation value, mobile viability, and complexity. Reject attractive concepts that do not clarify the insight. Select the strongest or synthesize complementary ideas, then write a 5-8 beat storyboard before implementation. If the user asked to explore or brainstorm, stop for review; otherwise continue autonomously.
-
-Before building, verify:
-
-- The concept reveals something prose or a static diagram does not.
-- Motion follows causality and has a clear focal subject.
-- One paused frame remains intelligible.
-- The metaphor does not falsify system behavior.
-- Accurate but irrelevant implementation details are excluded.
+When the framing is open, compare distinct visual grammars such as topology, lanes, state transformation, or an interactive counterfactual. Choose by fidelity, explanatory power, accessibility, and how the concept reads on a compact layout. Sketch the meaningful beats for complex sequences. A paused frame should remain intelligible, and motion should help the reader follow causality. If the task is to brainstorm, deliver the concepts for review.
 
 ## Framework Policy
 
@@ -73,11 +37,11 @@ Represent meaning with semantic state such as `data-kind`, `data-state`, and `da
 
 - Use one scene clock as the source of truth. Do not let independent transitions accumulate timing drift.
 - Derive frames deterministically so pause, step, replay, tests, and screenshots produce the same state.
-- Throttle reactive updates when 60 FPS is unnecessary; 24-30 FPS usually suffices.
+- Set the update rate from the motion detail and measured rendering cost.
 - Suspend the clock outside the viewport with `IntersectionObserver`, allowing a small root margin.
 - Prefer transforms and opacity. Animate path geometry or dimensions only when they convey information.
 - Keep labels stable while packets, highlights, progress, or status move. Excessive layout motion harms comprehension.
-- Add a short loop pause. Complex scenes need pause, previous phase, and next phase controls.
+- For looping scenes, give readers time to absorb the result. For complex sequences, provide pause and phase navigation.
 - Support a development-only frame or phase override through a prop or query parameter for visual testing.
 
 Motion libraries handle interpolation, not process truth.
@@ -100,7 +64,7 @@ Motion libraries handle interpolation, not process truth.
 
 ## Verification
 
-Use browser automation when available. Verify at minimum:
+Inspect the visualization in an available browser. Verify the states and controls present in the scene, including:
 
 - Initial, midpoint, terminal, and loop-boundary frames.
 - Every phase, failure toggle, and transport control, including keyboard operation.
