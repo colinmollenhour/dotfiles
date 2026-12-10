@@ -16,7 +16,8 @@
  *     --note-file /abs/note.md
  *
  * Omit --project to infer from `git remote get-url origin` in cwd.
- * Omit --source to use current branch.
+ * Omit --source to use the branch the current branch tracks on origin
+ * (falls back to the current branch name). The source must exist on origin.
  *
  * stdout: JSON { project, mr_iid, web_url, created, note_posted, head_sha }
  */
@@ -99,8 +100,30 @@ if (!project) {
 }
 if (!project) die("--project required (could not infer from origin)")
 
-const source = values.source || git("branch", "--show-current")
-if (!source) die("could not determine source branch")
+// The local branch name often differs from the pushed one (worktree prefixes,
+// explicit refspecs), so prefer the branch it tracks on origin.
+function trackedOriginBranch(): string | null {
+  const current = git("branch", "--show-current")
+  if (!current) return null
+  const upstream = run("git", [
+    "for-each-ref",
+    "--format=%(upstream:remotename) %(upstream:remoteref)",
+    `refs/heads/${current}`,
+  ]).stdout.trim()
+  const [remote, ref] = upstream.split(" ")
+  if (remote === "origin" && ref?.startsWith("refs/heads/")) return ref.slice("refs/heads/".length)
+  return current
+}
+
+const source = values.source || trackedOriginBranch()
+if (!source) die("could not determine source branch; pass --source")
+
+const originProject = parseProjectFromRemote(run("git", ["remote", "get-url", "origin"]).stdout.trim())
+if (originProject === project) {
+  const remoteHead = run("git", ["ls-remote", "--exit-code", "--heads", "origin", `refs/heads/${source}`])
+  if (remoteHead.code === 2) die(`branch '${source}' is not on origin; push it first or pass --source <remote-branch>`)
+  if (remoteHead.code !== 0) die(`git ls-remote origin failed: ${remoteHead.stderr.trim()}`)
+}
 
 const target = values.target || "master"
 const title = values.title
