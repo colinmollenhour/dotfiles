@@ -95,7 +95,7 @@ Treat a Pi-backed run as successful when the command exits `0` and the output fi
 
 #### Resolving Pi model names
 
-Use `pi --list-models <specific-query>` when a Pi profile names a model but not the exact model id. Keep the query as narrow as the user's wording allows so good matches are not truncated. Examples: use `pi --list-models gpt-6.2-astra` for "GPT 6.2 Astra" (not `gpt`), `pi --list-models glm-5.1` for "GLM 5.1", and `pi --list-models sonnet` for "Sonnet". Prefer the exact provider/model id returned by Pi; if several providers match, prefer coding-plan or first-party routes over generic OpenRouter unless the profile explicitly says OpenRouter.
+Use `pi --list-models <specific-query>` when a Pi profile names a model but not the exact model id. Keep the query as narrow as the user's wording allows so good matches are not truncated. Examples: use `pi --list-models gpt-6.3-astra` for "GPT 6.3 Astra" (not `gpt`), `pi --list-models glm-5.1` for "GLM 5.1", and `pi --list-models sonnet` for "Sonnet". Prefer the exact provider/model id returned by Pi; if several providers match, prefer coding-plan or first-party routes over generic OpenRouter unless the profile explicitly says OpenRouter.
 
 ### OpenCode server attach (optional)
 

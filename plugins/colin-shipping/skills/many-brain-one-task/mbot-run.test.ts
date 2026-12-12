@@ -104,8 +104,8 @@ describe("OpenCode defaults", () => {
     expect(defaultOpencodeAgent("gpt-6.2-sol")).toBe("colin-mbot-gpt-sol")
   })
   test("GPT Astra models get colin-mbot-gpt-astra", () => {
-    expect(defaultOpencodeAgent("openai/gpt-6.2-astra")).toBe("colin-mbot-gpt-astra")
-    expect(defaultOpencodeAgent("gpt-6.2-astra")).toBe("colin-mbot-gpt-astra")
+    expect(defaultOpencodeAgent("openai/gpt-6.3-astra")).toBe("colin-mbot-gpt-astra")
+    expect(defaultOpencodeAgent("gpt-6.3-astra")).toBe("colin-mbot-gpt-astra")
   })
   test("GPT Terra models get colin-mbot-gpt-terra", () => {
     expect(defaultOpencodeAgent("openai/gpt-5.6-terra")).toBe("colin-mbot-gpt-terra")

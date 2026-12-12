@@ -40,7 +40,7 @@ being resumed.
 | Requested model | Duplicate these slices | `model` | `agent` | `variant` |
 |---|---|---|---|---|
 | Fable 5.2 | Opus 5.5 | `anthropic/claude-fable-5-2` | `colin-mbot-fable` | `high` |
-| GPT-6.2 Astra | GPT-6.2 Sol | `openai/gpt-6.2-astra` | `colin-mbot-gpt-astra` | `xhigh` |
+| GPT-6.3 Astra | GPT-6.2 Sol | `openai/gpt-6.3-astra` | `colin-mbot-gpt-astra` | `xhigh` |
 
 For each requested model, use the same prompt, inputs, and lens as its baseline counterpart in
 every round that runs. Launch each as a separate `mbot-run` slot with its own output. Check each
