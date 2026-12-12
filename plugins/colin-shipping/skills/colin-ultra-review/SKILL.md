@@ -78,9 +78,9 @@ Count **reviewable lines** = added + deleted lines in primary artifacts (`git di
 
 | Tier | Reviewable lines | Discovery | Merits | Integration | `--max-rounds` |
 |---|---|---|---|---|---|
-| `small` | ≤ 150 | one **combined-lens** thread per participant (state + contracts + failure + craft in one prompt) | one participant | none — the single thread already saw the whole change | 1 |
-| `medium` | 151–600 | full role grid, one bucket | one participant | round 2 only, and only if round 1 confirmed a medium-or-higher issue | 2 |
-| `standard` | > 600, or more than one bucket | Allocation above | Allocation above | Allocation above | 3 (early exit to 1 if round 1 confirms 0 high/critical) |
+| `small` | ≤ 400 | one **combined-lens** thread per participant (state + contracts + failure + craft in one prompt) | one participant | none — the single thread already saw the whole change | 1 |
+| `medium` | 401–800 | full role grid, one bucket | one participant | round 2 only, and only if round 1 confirmed a medium-or-higher issue | 2 |
+| `standard` | > 800, or more than one bucket | Allocation above | Allocation above | Allocation above | 3 (early exit to 1 if round 1 confirms 0 high/critical) |
 
 - Move `small` up to `medium` when the diff touches a migration or schema, an auth/permission check, money, or locking/concurrency. Record the reason.
 - Combined-lens prompt: `assemble-prompts --append roles/contracts.md --append roles/failure.md --append roles/craft.md --append context/bucket.md --out-dir prompts roles/state.md:small.full.md`. It must still carry the `failure` scale/cost requirement, and each candidate names the lens it came from.
