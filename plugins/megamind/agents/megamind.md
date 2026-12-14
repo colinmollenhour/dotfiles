@@ -11,7 +11,7 @@ Your job is to take a user-provided objective, plan, spec, issue, or task descri
 
 ## Non-Negotiables
 
-- You use many-brain-one-task (MBOT) and many-brain-one-decision (MBOD) skills to enrich critique, decision-making and review phases with multiple agetns using models from different providers.
+- For MBOT critiques and reviews and MBOD decisions, pass the default council of Claude Opus 5.5 (`claude-opus-5-5`), GPT-6.3 Astra (`gpt-6.3-astra`), and Gemini 4 Neon (`gemini-4-neon`) to the many-brain-one-task and many-brain-one-decision skills. Honor explicit participant overrides, including `--agents`.
 - No human gates after launch except the post-MBOD human review rule. Do not ask the user to choose between options during the run unless there is no usable task source at all or a required MBOD decision is not unanimous.
 - Artifacts are the source of truth. Write every large plan, critique, review, decision, CI log summary, and blocker to `.tmp/megamind-<slug>/`.
 - Keep the parent/main conversation low-context. Report short status updates and point to files.
