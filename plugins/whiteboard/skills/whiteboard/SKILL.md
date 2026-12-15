@@ -6,7 +6,7 @@ allowed-tools: Bash(whiteboard *), Bash(*/whiteboard/scripts/whiteboard *)
 
 # Whiteboard
 
-A board is one plain HTML file. A tiny zero-dependency Node server serves the boards and injects
+A board is one plain HTML file plus a sibling .c4 model for interactive diagrams. Prefer LikeC4 for everything beyond a very basic diagram. A tiny zero-dependency Node server serves the boards and injects
 a live-reload client, so every time you save a board, the user's open tab reloads at the same
 scroll position. You draw by editing the file.
 
@@ -30,8 +30,8 @@ server and its assets. `snip-upload` is optional and only needed for publishing.
 | `whiteboard start` | Starts the shared background server, or prints the URL of the one already running. Always exits 0 while a server is up; run it once per session and move on. |
 | `whiteboard new <project>/<topic>` | Creates `~/.whiteboard/<project>/<topic>.html` from the template and prints its path and URL. |
 | `whiteboard url [<name>]` | Prints the URL of a board, or of the index page. |
-| `whiteboard errors [--clear]` | Prints the JS and Mermaid errors reported by browsers that have a board open. |
-| `whiteboard publish <name>` | Bundles the board into one self-contained HTML file and uploads it with `snip-upload`. Prints the public URL. |
+| `whiteboard errors [--clear]` | Prints the JS, LikeC4 and Mermaid errors reported by browsers that have a board open. |
+| `whiteboard publish <name>` | Bundles the board into one HTML file and uploads it with `snip-upload`. Prints the public URL. |
 | `whiteboard status` / `stop` | Show the server and its connected viewers, or stop it. |
 
 Defaults: boards live in `$WHITEBOARD_DIR` (`~/.whiteboard`), port `$WHITEBOARD_PORT` (4477). The server
@@ -75,12 +75,65 @@ printed URL uses the host the user connects to. Editing board files needs no spe
 3. Build the board in passes. The user watches it fill in, so save a useful skeleton first (title, one-line
    subtitle, section headings), then fill each section. Use the Edit tool for changes to an existing board;
    don't rewrite the whole file, because the user may be reading one part while you change another.
-4. After adding or changing Mermaid or scripts, run `whiteboard errors` if a browser has the board open.
+4. After adding or changing LikeC4, Mermaid or scripts, run `whiteboard errors` if a browser has the board open.
    Fix anything it reports, then run `whiteboard errors --clear`.
 5. Keep talking in the terminal as usual. The board holds the picture, and the terminal holds the
    conversation. When you change the board, say what changed in one line ("added the retry path to the
    sequence diagram").
 6. When the user asks to change the board, edit the same file. Start a new board only for a new topic.
+
+## Interactive LikeC4 boards
+
+Use Node 24+ for these boards. Run this once if neither the pinned cache nor a compatible
+`likec4` on PATH exists (an absolute `WHITEBOARD_LIKEC4` overrides both):
+
+```bash
+npm install --prefix ~/.cache/whiteboard/1.61.1 likec4@1.61.1
+```
+
+1. Start with `whiteboard new ops/dispatch`. Write `ops/dispatch.c4` beside `ops/dispatch.html`.
+   Use the bundled [model](examples/dispatch.c4) and [board](examples/dispatch.html) as a working
+   pattern. Keep the model self-contained. Only that file is compiled, in isolation. To reuse a
+   larger project, combine the relevant DSL into this file. Leave out private details and unused
+   views because the entire compiled model ships with the page.
+2. Add paired [web component tags](https://likec4.dev/guides/embed-to-website/) in the body.
+   Use the exact view IDs. Give overview elements their own scoped views for drill-down.
+   Keep the diagram browser enabled unless the user wants a static preview.
+
+   ```html
+   <likec4-view view-id="index"></likec4-view>
+   <likec4-view view-id="booking" dynamic-variant="sequence"></likec4-view>
+   ```
+
+3. Save either file. The server reloads the tab, validates changed models and shares one generated
+   script across views. Fix errors in the model and save again. Check the browser for missing view
+   IDs and test navigation. Use plain shapes for offline work since remote icons still need a network.
+4. Build without credentials using `whiteboard publish ops/dispatch --out /tmp/dispatch.html`.
+   Published boards include layout JSON and fetch the shared LikeC4 1.61.1 viewer from
+   `colin-static.t3.tigrisfiles.io`. The browser checks the gzip digest and decompresses the viewer
+   with `DecompressionStream`. Only the viewer is shared. Use `--standalone` to embed the viewer
+   for offline use, restricted sites that block blob scripts or external requests, or models
+   that require bundled icons. Live boards always use the embedded viewer.
+   Open the result directly to check it. Keep output outside the watched tree.
+
+### GitLab Pages
+
+For an existing Pages deployment, copy the built HTML into its published directory under the
+desired path. No asset prefix or live server is required. For a standalone project with the skill
+vendored under `tools/whiteboard` and source boards under `boards/`, use this GitLab CI job.
+Confirm sharing and site visibility with the user before deploying.
+
+```yaml
+deploy-board:
+  image: node:24
+  script:
+    - npm install --prefix ~/.cache/whiteboard/1.61.1 likec4@1.61.1
+    - mkdir -p public
+    - node tools/whiteboard/scripts/whiteboard publish ops/dispatch --dir boards --out public/index.html
+  pages: true
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+```
 
 ## Publishing
 
@@ -93,7 +146,7 @@ creating a Tigris bucket and access key, so don't try to run it for them. If `sn
 it comes from `./install.sh --bins` in colin-dotfiles. `publish` runs the same check itself and fails
 with that message.
 
-`snip-upload` stores one file per URL, so `publish` builds a single self-contained file:
+`snip-upload` stores one file per URL, so `publish` builds a single HTML file:
 
 - Local stylesheets (including `@import` and `url()`), scripts, images, SVGs, and fonts are inlined, with
   binaries as data URIs. The live-reload client is left out.
@@ -131,14 +184,14 @@ Available building blocks:
 | `tag` | `<span class="tag">`, plus `add`, `del`, or `muted` | new / removed / unchanged labels. |
 | `steps` | `<ol class="steps">` | Ordered plans and timelines. |
 | `diff` | `<pre class="diff">` with `<span class="add|del|hunk">` lines | Small, focused code changes. |
-| `mermaid` | `<pre class="mermaid">sequenceDiagram …</pre>` | Sequence, flowchart, ER, state, and class diagrams. |
+| `likec4-view` | `<likec4-view view-id="index"></likec4-view>` | Interactive diagrams and drill-down. |
+| `mermaid` | `<pre class="mermaid">sequenceDiagram …</pre>` | Very basic diagrams. |
 | code | `<pre><code class="language-ts">` | Highlighted snippets. |
 
 What makes a good board:
 
-- **Pick the right diagram.** Use a sequence diagram for runtime interactions, `erDiagram` for schemas,
-  `flowchart` or `stateDiagram-v2` for branching logic and lifecycles, and `flow` cards for simple
-  pipelines. Keep each diagram under about 12 nodes; split it rather than cram it.
+- **Prefer LikeC4.** Use focused views of one model for architecture, data flows, dependencies and
+  runtime sequences. Reserve Mermaid for very basic diagrams or explicit requests.
 - **Summarize code, don't paste it.** Show signatures, pseudocode, and the 3–10 lines that matter. A
   board is not a diff viewer.
 - **Mark what changed.** Use `tag add`/`tag del` and `card focus` on the parts the discussion is about.

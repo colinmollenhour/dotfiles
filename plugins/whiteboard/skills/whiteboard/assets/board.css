@@ -117,3 +117,6 @@ ol.steps > li::before {
   .flow { flex-direction: column; gap: 28px; }
   .flow > *:not(:last-child)::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -26px; transform: translateX(-50%); }
 }
+
+likec4-view { display: block; width: 100%; min-width: 0; }
+likec4-view:not(:defined)::before { content: "Loading diagram…"; }

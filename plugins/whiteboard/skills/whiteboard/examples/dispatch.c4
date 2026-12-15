@@ -1,0 +1,40 @@
+specification {
+  element person { style { shape person } }
+  element system
+  element service { style { color green } }
+  element store { style { shape storage color indigo } }
+}
+model {
+  desk = person 'Dispatcher'
+  hub = system 'Dispatch hub' {
+    api = service 'Booking API'
+    ledger = store 'Shipment ledger'
+    worker = service 'Label worker'
+  }
+  carrier = system 'Carrier' { style { color amber } }
+  desk -> hub.api 'Books a parcel'
+  hub.api -> hub.ledger 'Saves pending job'
+  hub.worker -> hub.ledger 'Claims job'
+  hub.worker -> carrier 'Requests label'
+}
+views {
+  view index {
+    title 'Parcel network'
+    include *
+    autoLayout LeftRight
+  }
+  view inside of hub {
+    title 'Inside the hub'
+    include *
+    autoLayout LeftRight
+  }
+  dynamic view booking {
+    title 'Booking a parcel'
+    desk -> hub.api 'Book parcel'
+    hub.api -> hub.ledger 'Commit job'
+    hub.api -> desk 'Return tracking reference'
+    hub.worker -> hub.ledger 'Claim job'
+    hub.worker -> carrier 'Request label'
+    hub.worker -> hub.ledger 'Save label'
+  }
+}

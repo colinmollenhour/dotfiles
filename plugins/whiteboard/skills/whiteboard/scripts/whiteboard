@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // whiteboard: serve a directory of HTML boards with live reload. Zero dependencies.
+import { embed, viewerUrl } from './likec4.mjs';
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -23,8 +24,9 @@ Usage:
   whiteboard url [NAME]                                   Print the board URL
   whiteboard errors [--clear]                             Print browser errors reported by open boards
   whiteboard status                                       Show server status and connected viewers
-  whiteboard publish NAME [--out FILE] [--no-random]      Bundle NAME into one self-contained HTML file and
+  whiteboard publish NAME [--out FILE] [--no-random]      Bundle NAME into one HTML file and
                                                           upload it with snip-upload (--out: write only)
+  Add --standalone to publish to embed the LikeC4 viewer instead of loading it from the CDN.
   whiteboard stop                                         Stop the background server
 
 Defaults:
@@ -49,7 +51,7 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '-h' || a === '--help') opts.help = true;
-    else if (a === '--force' || a === '--clear') opts[a.slice(2)] = true;
+    else if (a === '--force' || a === '--clear' || a === '--standalone') opts[a.slice(2)] = true;
     else if (a === '--no-random') opts.noRandom = true;
     else if (a.startsWith('--')) {
       const [k, v] = a.includes('=') ? a.slice(2).split(/=(.*)/s) : [a.slice(2), argv[++i]];
@@ -78,7 +80,8 @@ function tailscaleAddress() {
 
 function config(opts) {
   const dir = path.resolve(opts.dir || process.env.WHITEBOARD_DIR || path.join(os.homedir(), '.whiteboard'));
-  let host = opts.host || process.env.WHITEBOARD_HOST || tailscaleAddress() || '127.0.0.1';
+  const offline = opts._[0] === 'publish' && opts.out;
+  let host = opts.host || process.env.WHITEBOARD_HOST || (!offline && tailscaleAddress()) || '127.0.0.1';
   if (host === 'all') host = '0.0.0.0';
   const portExplicit = Boolean(opts.port || process.env.WHITEBOARD_PORT);
   const port = Number(opts.port || process.env.WHITEBOARD_PORT || DEFAULT_PORT);
@@ -242,7 +245,7 @@ function serve(cfg) {
 
   setInterval(() => { for (const res of clients) res.write(': ping\n\n'); }, 25000).unref();
 
-  const server = http.createServer((req, res) => {
+  const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
     const send = (code, body, type = 'text/plain; charset=utf-8') => {
       res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' });
@@ -297,7 +300,17 @@ function serve(cfg) {
     }
     const ext = path.extname(target).toLowerCase();
     const type = MIME[ext] || 'application/octet-stream';
-    if (ext === '.html' || ext === '.htm') return send(200, injectClient(fs.readFileSync(target, 'utf8')), type);
+    if (ext === '.html' || ext === '.htm') {
+      const html = injectClient(fs.readFileSync(target, 'utf8'));
+      try {
+        return send(200, await embed(html, target), type);
+      } catch (error) {
+        const message = 'LikeC4: ' + error.message;
+        errors.push({ at: new Date().toISOString(), page: url.pathname, message });
+        if (errors.length > 100) errors.shift();
+        return send(422, injectClient('<meta charset="utf-8"><link rel="stylesheet" href="/_wb/board.css"><main class="wb-page"><h1>Check the model</h1><pre>' + esc(message) + '</pre></main>'), type);
+      }
+    }
     return send(200, fs.readFileSync(target), type);
   });
 
@@ -494,7 +507,7 @@ function preflightSnipUpload() {
   }
 }
 
-function publish(cfg, opts) {
+async function publish(cfg, opts) {
   const name = opts._[1];
   if (!name) die('publish requires NAME');
   const rel = boardPath(name);
@@ -505,10 +518,12 @@ function publish(cfg, opts) {
   const out = opts.out
     ? path.resolve(opts.out)
     : path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'whiteboard-')), rel.replaceAll('/', '-'));
-  fs.writeFileSync(out, html);
+  const built = await embed(html, path.join(cfg.dir, rel), !opts.standalone);
+  if (built.includes(viewerUrl)) report.remote.add(viewerUrl);
+  fs.writeFileSync(out, built);
 
   const log = msg => process.stderr.write(msg + '\n');
-  log(`bundled ${rel} (${(Buffer.byteLength(html) / 1024).toFixed(1)} KiB) -> ${out}`);
+  log(`bundled ${rel} (${(Buffer.byteLength(built) / 1024).toFixed(1)} KiB) -> ${out}`);
   if (report.inlined.length) log(`  inlined: ${[...new Set(report.inlined)].join(', ')}`);
   if (report.remote.size) log(`  remote (loaded from CDN at view time): ${[...report.remote].join(', ')}`);
   if (report.unresolved.size) log(`  WARNING not bundled: ${[...report.unresolved].join(', ')}`);
@@ -599,4 +614,4 @@ async function main() {
   }
 }
 
-main();
+main().catch(error => die(error.message));

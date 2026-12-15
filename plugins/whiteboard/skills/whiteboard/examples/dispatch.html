@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parcel dispatch · From booking to label</title>
+<link rel="stylesheet" href="/_wb/board.css">
+<script type="module" src="/_wb/board.js"></script>
+<style>
+header,footer { display:flex; align-items:center; justify-content:space-between; gap:1em; flex-wrap:wrap }
+header { font: bold 12px var(--mono); letter-spacing:.13em; color:var(--accent); margin-bottom:2rem }
+h1 { font-size:clamp(2rem,5vw,3.7rem); letter-spacing:-.05em; line-height:1.04 }
+section.card { padding:clamp(12px,3vw,30px); margin:24px 0; overflow:hidden }
+footer { border-top:1px solid var(--line); padding-top:1em; color:var(--muted); font-size:.9rem }
+h2 span { color:var(--accent); font:600 1rem var(--mono); margin-right:.8em }
+</style>
+</head>
+<body>
+<main class="wb-page">
+<header><span>◈ &nbsp; PARCEL OPS</span><span>FIELD NOTES &nbsp; / &nbsp; 01</span></header>
+<h1>From booking to label</h1>
+<p class="subtitle">The desk can take the next parcel while the carrier prepares a label. Where does the work wait?</p>
+<section class="card">
+<h2><span>01</span>The handoff</h2>
+<likec4-view view-id="index"></likec4-view>
+<footer><b>Explore the network</b> Open the diagram and follow Dispatch hub to see inside.</footer>
+</section>
+<section class="card">
+<h2><span>02</span>Inside the hub</h2>
+<p>The API saves each booking in the shipment ledger. A worker picks it up when it’s ready to call the carrier.</p>
+<likec4-view view-id="inside"></likec4-view>
+</section>
+<section class="card">
+<h2><span>03</span>When can the desk move on?</h2>
+<likec4-view view-id="booking" dynamic-variant="sequence"></likec4-view>
+<div class="callout">At step 3 the desk has a booking reference. If the carrier times out at step 5, the job is still in the ledger.</div>
+</section>
+<aside class="sticky">What if the carrier issued a label but its reply never arrived? Can we retry with the same booking ID?</aside>
+</main>
+</body>
+</html>
