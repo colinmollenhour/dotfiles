@@ -33,7 +33,7 @@ Primary models (only when no profile is selected):
   - Opus (via Claude CLI / native Agent)
   - GPT (via OpenCode)
   - Grok (via Grok CLI when `grok` is available; otherwise OpenCode `colin-mbot-grok`)
-Backup models: **Grok first**. Do **not** add Gemini, Kimi, GLM, MiMo, or Qwen as default primaries or backups unless the user or profile explicitly names them.
+Backup model: **Muse Ember 1.1 free** (OpenCode `colin-mbot-free`, `opencode/muse-ember-1.1-free`) only. Do **not** add Grok, Gemini, Kimi, GLM, MiMo, or Qwen as default primaries or backups unless the user or profile explicitly names them.
 
 ## Step 2: Pick the harness for each participant
 
@@ -63,6 +63,7 @@ For OpenCode slots, use `mbot-run` and select the agent matching the requested f
 | Opus | `colin-mbot-opus` | `anthropic/claude-opus-5-5` |
 | Sonnet | `colin-mbot-sonnet` | `anthropic/claude-sonnet-5` |
 | Fable | `colin-mbot-fable` | `anthropic/claude-fable-5-1` |
+| Muse Ember 1.1 free (fallback) | `colin-mbot-free` | `opencode/muse-ember-1.1-free` |
 | Grok | `colin-mbot-grok` | `xai/grok-4.7` (provider id is `xai`, not `x-ai`; the agent pins no model, so an unset slot `model` falls through to GPT) |
 | GLM / Qwen / Kimi / Gemini / DeepSeek / MiMo / MiniMax | `colin-mbot-<family>` | resolve from the attach catalog (`/api/model` on OpenCode 2, `/config/providers` on OpenCode 1) |
 

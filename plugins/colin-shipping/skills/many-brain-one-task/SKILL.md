@@ -36,7 +36,7 @@ Full harness matrices, retry policy, sandbox gotchas, and delivery contracts: [r
    bun "${CLAUDE_SKILL_DIR}/mbot-run.ts" smoke \
      --run-dir .tmp/<run-id> \
      --attach http://127.0.0.1:4096 \
-     --model openai/gpt-6.2-sol
+     --model openai/gpt-6.3-astra
 
    bun "${CLAUDE_SKILL_DIR}/mbot-run.ts" launch --plan .tmp/<run-id>/plan.json --detach
    bun "${CLAUDE_SKILL_DIR}/mbot-run.ts" barrier --run-dir .tmp/<run-id>
@@ -57,7 +57,7 @@ Full harness matrices, retry policy, sandbox gotchas, and delivery contracts: [r
 2. **Preflight before fan-out** — `launch` probes the attach server (OpenCode 2: `GET /api/info` and `GET /api/model`; OpenCode 1: `GET /config/providers`) or, locally, `opencode --version`; no model call unless `"smoke_deep": true`. `/config/providers` on a v2 server is the web UI, not the catalog. Unreachable attach → local spawn; neither → OpenCode slots fail-closed (`opencode_mode=skip`). A slot whose attach run can't connect re-runs locally once (`meta.attach_fallback`) and later slots skip attach, unless `opencode_mode` is `attach`.
 3. **Never wait on `test -s empty.out`** and never `sleep N; rg VERDICT`. Use `mbot-run barrier`.
 4. **Cap attach concurrency** (default 3) to avoid shared-server stalls.
-5. **Pin model ids** from the attach catalog (`/api/model` on v2, `/config/providers` on v1) when available (`openai/gpt-6.2-sol` preferred when listed).
+5. **Pin model ids** from the attach catalog (`/api/model` on v2, `/config/providers` on v1) when available (`openai/gpt-6.3-astra` preferred when listed).
 6. **OpenCode host `launch --detach`** (new process group). Wrapping a blocking launch in the default 120s bash tool kills the batch. Claude Code keeps blocking launch.
 
 ## Host harness routing
@@ -79,9 +79,9 @@ The `Agent` tool takes `model` (`sonnet` | `opus` | `haiku` | `fable`) and `effo
 ## Built-in defaults (when no profile)
 
 - Opus @ high effort (Claude host: native Agent / botctl / claude CLI — OpenCode host: `colin-mbot-opus`)  
-- GPT via OpenCode @ high  
-- Grok @ high (Claude host: `grok` CLI — OpenCode host or missing CLI: `colin-mbot-grok`)  
-- Backup: **Grok only** — no experimental models unless the user names them  
+- GPT 6.3 Astra via OpenCode @ high (`colin-mbot-gpt-astra`)  
+- Grok @ xhigh (Claude host: `grok` CLI — OpenCode host or missing CLI: `colin-mbot-grok`)  
+- Backup: **Muse Ember 1.1 free only** (OpenCode `colin-mbot-free`, `opencode/muse-ember-1.1-free`) — no other experimental models unless the user names them  
 
 ## Delivery contracts (do not mix)
 
