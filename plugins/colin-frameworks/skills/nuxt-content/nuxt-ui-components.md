@@ -1,6 +1,6 @@
 # Nuxt UI Prose Components Reference
 
-When the project uses [Nuxt UI v4](https://ui.nuxt.com) with `@nuxt/content` (this includes Docus, Nuxt UI Pro docs starter, etc.), the following prose components are auto-registered. Each maps to a `Prose<Name>` Vue component under the hood.
+When the project uses [Nuxt UI v4](https://ui.nuxt.com) with `@nuxt/content` (this includes Docus and the Nuxt UI docs template), the following prose components are auto-registered. Each maps to a `Prose<Name>` Vue component under the hood.
 
 Source: <https://ui.nuxt.com/docs/typography>
 
@@ -257,7 +257,7 @@ Run `npm run dev` and open the printed URL.
 
 ## Tabs / TabsItem
 
-Tabbed content panels. TabsItem props: `label`, `icon`.
+Tabbed content panels. TabsItem props: `label`, `icon`. On `tabs`, `sync="<key>"` remembers the chosen tab in local storage and keeps every block with the same key in step (for example package-manager tabs), and `hash` scrolls to an anchor when a tab is chosen. `code-group` takes the same `sync`.
 
 ````mdc
 ::tabs
@@ -279,7 +279,7 @@ Tabbed content panels. TabsItem props: `label`, `icon`.
 ::
 ````
 
-## Page* family (landing pages — Docus / Nuxt UI Pro)
+## Page* family (landing pages, part of Nuxt UI v4)
 
 `UPageHero`, `UPageSection`, `UPageFeature` (and friends like `UPageHeader`, `UPageBody`, `UPageCard`, `UPageColumns`) are multi-slot landing-page components. They accept `#title`, `#description`, `#links`, `#features` named slots **or** the equivalent props via a YAML block — both forms work, pick by readability.
 
@@ -346,6 +346,25 @@ features:
 
 Use slot form when descriptions need real markdown (links, formatting, multi-paragraph). Use prop form when they're plain sentences.
 
-## Prompt (coming soon)
+## Prompt
 
-Listed in the Nuxt UI typography docs as upcoming — not yet available. Track at <https://ui.nuxt.com/docs/typography/prompt>.
+A pre-written AI prompt with a copy button (the `prompt` prop is 4.12+, the `claude` action 4.10+). `description` is the visible label and `prompt` is the text copied. `actions` adds `cursor`, `windsurf` or `claude` buttons next to copy. Without `prompt`, the default slot is copied as plain text, losing line breaks, list markers and inline code.
+
+```mdc
+::prompt
+---
+description: Build a dashboard layout with Nuxt UI.
+icon: i-lucide-layout-dashboard
+actions:
+  - cursor
+  - claude
+prompt: |
+  Build a dashboard with UDashboardPanel, UDashboardSidebar and UDashboardNavbar.
+  Use semantic color tokens such as bg-elevated and text-muted.
+---
+::
+```
+
+## Heading anchors and code copy
+
+With `@nuxt/content`, `h2` to `h4` get anchor links by default and every code block gets a copy button. Turn anchors off per section with `<UTheme :props="{ prose: { h2: { anchor: false } } }">`, or site-wide with Content's `anchorLinks` setting. `ProsePre` takes `copy: false` (or Button props to restyle it), set the same way through `UTheme` `prose.pre`. See <https://ui.nuxt.com/docs/typography/headers-and-text> and <https://ui.nuxt.com/docs/typography/code>.

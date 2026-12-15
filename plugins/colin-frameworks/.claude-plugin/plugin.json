@@ -1,6 +1,6 @@
 {
   "name": "colin-frameworks",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Nuxt UI and Content, Drizzle ORM, and Playwright E2E skills",
   "author": {
     "name": "Colin Mollenhour"

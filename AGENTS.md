@@ -32,3 +32,4 @@ source.
 - Declare plugin dependencies in `plugin.json`; the skills CLI requires users to select helper skills themselves.
 - Ship `agents/openai.yaml` with `allow_implicit_invocation: false` for user-invoked workflows so all install routes carry the policy.
 - Run `python3 tests/plugin_layout_test.py`, `bash tests/install_test.sh`, and `claude plugin validate .` after layout changes.
+- `plugins/colin-frameworks/skills/nuxt-ui/` is generated from the official skill in `nuxt/ui`. Don't edit it. Change the frontmatter, appendix or `local/` files in `plugins/colin-frameworks/vendor/nuxt-ui/`, then run `plugins/colin-frameworks/scripts/sync-nuxt-ui-skill.sh` (also after each Nuxt UI minor release).
