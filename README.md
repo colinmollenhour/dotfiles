@@ -367,6 +367,7 @@ Buckets may run sequentially to bound load. Within a bucket, the three lenses in
 |---|---|
 | `/colin-finalize-spec` | Augment the current plan with the senior-SWE planning sections needed before implementation. |
 | `/colin-feature-export <FEATURE>` | Generate a portable implementation guide for moving a feature to a sibling repo. |
+| `/catch-up [branch or PR/MR URL]` | Check whether an old thread still needs work and recommend one next step. Ask explicitly for updates or cleanup. |
 | `/colin-handoff [PATH]` | Dump the current session context into a portable Markdown handoff doc. No tool calls, just context. |
 | `/colin-progress` | Audit the in-scope task and keep working until it's actually 100% done. Forbids deferring parts of the spec. |
 

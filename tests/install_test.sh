@@ -208,7 +208,7 @@ assert_file_missing "$agents_home/.claude/agents/colin-mbot-opus.md"
 assert_contains "$(<"$agents_home/.agents/skills/colin-review/agents/openai.yaml")" \
   "allow_implicit_invocation: false"
 assert_file_missing "$agents_home/.agents/skills/gh-cli/agents/openai.yaml"
-for workflow in full-send full-stop modernize; do
+for workflow in full-send full-stop modernize catch-up; do
   for mirror in .claude/skills .agents/skills; do
     for asset in SKILL.md agents/openai.yaml LICENSE; do
       assert_files_equal "$ROOT_DIR/plugins/colin-shipping/skills/$workflow/$asset" \

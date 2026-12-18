@@ -71,7 +71,7 @@ class PluginLayoutTest(unittest.TestCase):
 
     def test_delivery_workflows_ship_complete(self):
         skills = self.plugins['colin-shipping'] / 'skills'
-        for name in ('full-send', 'full-stop', 'modernize'):
+        for name in ('full-send', 'full-stop', 'modernize', 'catch-up'):
             source = skills / name
             with self.subTest(skill=name):
                 source_files = {p.relative_to(source) for p in source.rglob('*') if p.is_file()}
