@@ -7,15 +7,15 @@ and the CodeRabbit / off-profile-model bans; they are not repeated here.
 
 ## Participants and allocation (overrides colin-ultra-review "Allocation")
 
-Three baseline participants are **GPT-6.2 Sol xhigh**, **Opus 5.5** and **Gemini 4 Neon**. Opus and Neon use a **hybrid reasoning allocation** by lens (`xhigh` where deep state/failure/cross-file tracing pays off; `high` on `contracts`, `craft`, `merits`, `combined`, and `adjudicate`). Neon runs every slice GPT-6.2 Sol runs, so each of those slices gets three model families. Backup when a primary cannot run: **none** (retry once with the same model; if still down, proceed with the available primaries).
+Three baseline participants are **GPT-6.3 Astra high**, **Opus 5.5** and **Gemini 4 Neon**. Opus and Neon use a **hybrid reasoning allocation** by lens (`xhigh` where deep state/failure/cross-file tracing pays off; `high` on `contracts`, `craft`, `merits`, `combined`, and `adjudicate`). Neon runs every slice GPT-6.3 Astra runs, so each of those slices gets three model families. Backup when a primary cannot run: **none** (retry once with the same model; if still down, proceed with the available primaries).
 
 | Lens | Participants |
 |---|---|
-| `state` / `failure` | Opus 5.5 xhigh + GPT-6.2 Sol xhigh + Gemini 4 Neon xhigh, × each bucket |
-| `contracts` | Opus 5.5 high + GPT-6.2 Sol xhigh + Gemini 4 Neon high, × each bucket |
+| `state` / `failure` | Opus 5.5 xhigh + GPT-6.3 Astra high + Gemini 4 Neon xhigh, × each bucket |
+| `contracts` | Opus 5.5 high + GPT-6.3 Astra high + Gemini 4 Neon high, × each bucket |
 | `craft` | Opus 5.5 high, × each bucket |
-| `merits` | Opus 5.5 high + GPT-6.2 Sol xhigh + Gemini 4 Neon high, once |
-| `integration` (every round) | Opus 5.5 xhigh + GPT-6.2 Sol xhigh + Gemini 4 Neon xhigh |
+| `merits` | Opus 5.5 high + GPT-6.3 Astra high + Gemini 4 Neon high, once |
+| `integration` (every round) | Opus 5.5 xhigh + GPT-6.3 Astra high + Gemini 4 Neon xhigh |
 
 The baseline thread budget is `10 × buckets` + 3 merits + 3 integration per round, plus adjudication.
 Record the planned participant count in `run-summary.json`.
@@ -25,22 +25,20 @@ thresholds with these participants:
 
 | Tier | Discovery | Merits | Integration | Typical threads |
 |---|---|---|---|---|
-| `small` | Opus 5.5 high + GPT-6.2 Sol xhigh + Gemini 4 Neon high, combined-lens | Opus 5.5 high | none | 4 + ≤2 adjudication |
-| `medium` | `standard` grid, one bucket (10) | Opus 5.5 high | Opus 5.5 xhigh + GPT-6.2 Sol xhigh + Gemini 4 Neon xhigh in round 2 only if round 1 confirmed medium+ | 11–14 + adjudication |
+| `small` | Opus 5.5 high + GPT-6.3 Astra high + Gemini 4 Neon high, combined-lens | Opus 5.5 high | none | 4 + ≤2 adjudication |
+| `medium` | `standard` grid, one bucket (10) | Opus 5.5 high | Opus 5.5 xhigh + GPT-6.3 Astra high + Gemini 4 Neon xhigh in round 2 only if round 1 confirmed medium+ | 11–14 + adjudication |
 
 ## Opt-in comparison models
 
 Use the baseline lineup by default. Add a comparison model only when the requester explicitly asks
-for it in their ultra-review instruction. `@seamus ultra review with Fable` adds Fable,
-`@seamus ultra review with Astra` adds Astra, and `@seamus ultra review with Fable and Astra`
-adds both. These requests extend the baseline lineup. References in the MR description, unrelated
-comments, or prior review artifacts do not opt in. On recovery, preserve the choices in the request
-being resumed.
+for it in their ultra-review instruction. `@seamus ultra review with Fable` adds Fable; this
+request extends the baseline lineup (GPT-6.3 Astra is already in the baseline lineup). References
+in the MR description, unrelated comments, or prior review artifacts do not opt in. On recovery,
+preserve the choices in the request being resumed.
 
 | Requested model | Duplicate these slices | `model` | `agent` | `variant` |
 |---|---|---|---|---|
 | Fable 5.2 | Opus 5.5 | `anthropic/claude-fable-5-2` | `colin-mbot-fable` | `high` |
-| GPT-6.3 Astra | GPT-6.2 Sol | `openai/gpt-6.3-astra` | `colin-mbot-gpt-astra` | `xhigh` |
 
 For each requested model, use the same prompt, inputs, and lens as its baseline counterpart in
 every round that runs. Launch each as a separate `mbot-run` slot with its own output. Check each
@@ -62,7 +60,7 @@ everything, and the adversarial pass after them did the real filtering. Once per
 
 1. `mbot-run candidates`, then cluster by **root cause** (bookkeeping, not a verdict), recording
    which model families raised each cluster.
-2. **Adjudicate across families.** Send Anthropic-only clusters to one GPT-6.2 Sol slot and clusters
+2. **Adjudicate across families.** Send Anthropic-only clusters to one GPT-6.3 Astra slot and clusters
    raised by any GPT or Gemini model to one **Opus 5.5 high** (`colin-mbot-opus`) adjudicator (also use Opus 5.5
    high if GPT is unavailable). Split batches over ~40 clusters into two slots of the same family.
 3. The adjudicator tries to **refute** each cluster against the source at head. Status is exactly
@@ -99,7 +97,7 @@ Check your tool surface — never assume.
 |---|---|---|---|---|
 | Opus 5.5 xhigh | `state`, `failure`, `integration` | `anthropic/claude-opus-5-5` | `colin-mbot-opus-xhigh` | `xhigh` |
 | Opus 5.5 high | `contracts`, `craft`, `merits`, `combined` (`small`), `adjudicate` | `anthropic/claude-opus-5-5` | `colin-mbot-opus` | `high` |
-| GPT-6.2 Sol xhigh | all GPT slots | `openai/gpt-6.2-sol` | `colin-mbot-gpt-sol` | `xhigh` |
+| GPT-6.3 Astra high | all GPT slots | `openai/gpt-6.3-astra` | `colin-mbot-gpt-astra` | `high` |
 
 - Always set `model`, `agent`, and `variant`; `mbot-run` auto-picks an agent only for GPT.
   Never `build` / `general`.
