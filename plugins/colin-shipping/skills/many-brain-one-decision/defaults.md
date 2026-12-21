@@ -2,6 +2,7 @@ Preferred models:
 - Fable for complex decisions, otherwise Opus
 - GPT 6.2 Sol
 - Grok
+- Gemini 4 Neon (high) via Antigravity CLI (`harness: "agy"`, `provider_model_id: "gemini-4-neon"`, `variant: "high"`)
 
 Backup models:
 - GLM

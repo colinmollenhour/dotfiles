@@ -52,7 +52,7 @@ Exact CLI flags live in sibling MBOT [reference.md](../many-brain-one-task/refer
 - Opus / Sonnet / Haiku / Fable → `claude`
 - `grok` / `Grok CLI` / `xAI Grok` → `grok`, unless the line says OpenCode / `colin-mbot-grok`
 - `pi` / `Pi agent` → `pi`. Use Pi for explicitly requested participants.
-- GPT, GLM, Qwen, Gemini, and the rest → `other`
+- GPT, GLM, Qwen, Gemini, and the rest → `other`. The default Gemini 4 Neon debater uses an `mbot-run` slot with `harness: "agy"`, `provider_model_id: "gemini-4-neon"` and `variant: "high"`.
 
 **Route** — depends on the *host harness*, then first working mechanism. A profile may pin a specific CLI. Both Claude Code and OpenCode are valid hosts; establish which one you are before planning. Tell them apart by your own tool surface: the Claude parent has the native `Agent` tool, the OpenCode parent has the OpenCode `task` tool and no `Agent`.
 
@@ -120,6 +120,7 @@ Do not drive OpenCode yourself. `mbot-run` speaks HTTP for OpenCode 1 (`/session
 | GPT Sol | `colin-mbot-gpt-sol` | `openai/gpt-6.2-sol` |
 | GPT Astra | `colin-mbot-gpt-astra` | `openai/gpt-6.3-astra` |
 | Grok | `colin-mbot-grok` | `xai/grok-4.7` (provider id is `xai`, not `x-ai`; the agent pins no model, so an unset slot `model` falls through to GPT) |
+| Gemini 4 Neon (when explicitly routed through OpenCode) | `colin-mbot-gemini-neon` | `openrouter/google/gemini-4-neon` |
 | GLM / Qwen / Kimi / Gemini / DeepSeek / MiMo / MiniMax | `colin-mbot-<family>` | resolve from the attach catalog (`/api/model` on OpenCode 2, `/config/providers` on OpenCode 1) |
 
 Never `--agent build` / `general`, and never omit `"variant"`. Do not use `claude-code/*` models for debater slots — that provider is the parent harness's, not a fan-out target.

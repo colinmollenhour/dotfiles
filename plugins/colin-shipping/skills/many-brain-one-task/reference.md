@@ -33,7 +33,9 @@ Primary models (only when no profile is selected):
   - Opus (via Claude CLI / native Agent)
   - GPT (via OpenCode)
   - Grok (via Grok CLI when `grok` is available; otherwise OpenCode `colin-mbot-grok`)
-Backup model: **Muse Ember 1.1 free** (OpenCode `colin-mbot-free`, `opencode/muse-ember-1.1-free`) only. Do **not** add Grok, Gemini, Kimi, GLM, MiMo, or Qwen as default primaries or backups unless the user or profile explicitly names them.
+  - Gemini 4 Neon (high via `agy`, model `gemini-4-neon`)
+
+Backup model: **Muse Ember 1.1 free** (OpenCode `colin-mbot-free`, `opencode/muse-ember-1.1-free`) only. Add other models only when the user or profile explicitly names them.
 
 ## Step 2: Pick the harness for each participant
 
@@ -65,6 +67,7 @@ For OpenCode slots, use `mbot-run` and select the agent matching the requested f
 | Fable | `colin-mbot-fable` | `anthropic/claude-fable-5-1` |
 | Muse Ember 1.1 free (fallback) | `colin-mbot-free` | `opencode/muse-ember-1.1-free` |
 | Grok | `colin-mbot-grok` | `xai/grok-4.7` (provider id is `xai`, not `x-ai`; the agent pins no model, so an unset slot `model` falls through to GPT) |
+| Gemini 4 Neon (when explicitly routed through OpenCode) | `colin-mbot-gemini-neon` | `openrouter/google/gemini-4-neon` |
 | GLM / Qwen / Kimi / Gemini / DeepSeek / MiMo / MiniMax | `colin-mbot-<family>` | resolve from the attach catalog (`/api/model` on OpenCode 2, `/config/providers` on OpenCode 1) |
 
 Check the selected model and agent against the project configuration. Set explicit harness pins in the plan.
@@ -457,7 +460,7 @@ Use `--uncommitted` or `--commit <sha>` for a working-tree or single-commit revi
 
 ### agy (Antigravity)
 
-Load the `agy-cli` skill for permissions, long prompts and success checks. On a host other than agy, prefer an `mbot-run` OpenCode slot with `colin-mbot-gemini-neon` or `colin-mbot-gemini-argon`; use agy only when the profile pins it.
+Load the `agy-cli` skill for permissions, long prompts and success checks. On a host other than agy, prefer an `mbot-run` OpenCode slot with `colin-mbot-gemini-neon` or `colin-mbot-gemini-argon`; use agy when the defaults or profile pin it.
 
 ```bash
 agy --model gemini-4-neon --effort high --mode plan --output-format json --print "PROMPT_HERE" > .tmp/mbot/results/agy.json

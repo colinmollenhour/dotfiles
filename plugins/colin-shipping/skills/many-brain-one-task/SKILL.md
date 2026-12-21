@@ -81,13 +81,14 @@ The `Agent` tool takes `model` (`sonnet` | `opus` | `haiku` | `fable`) and `effo
 - Opus @ high effort (Claude host: native Agent / botctl / claude CLI — OpenCode host: `colin-mbot-opus`)  
 - GPT 6.3 Astra via OpenCode @ high (`colin-mbot-gpt-astra`)  
 - Grok @ xhigh (Claude host: `grok` CLI — OpenCode host or missing CLI: `colin-mbot-grok`)  
+- Gemini 4 Neon @ high via `agy` (`gemini-4-neon`)
 - Backup: **Muse Ember 1.1 free only** (OpenCode `colin-mbot-free`, `opencode/muse-ember-1.1-free`) — no other experimental models unless the user names them  
 
 ## Delivery contracts (do not mix)
 
 | Owner | Mechanisms | Body |
 |---|---|---|
-| **Harness-owned** | `mbot-run` (OpenCode, Claude CLI, Grok) | Full review = final assistant message / stdout. Harness writes `--out`. |
+| **Harness-owned** | `mbot-run` (OpenCode, Claude CLI, Grok, agy) | Full review = final assistant message / stdout. Harness writes `--out`. |
 | **Agent-owned** | Native Claude `Agent` only | Child **Write**s full body to slot path; returns ≤500-char status |
 
 Never tell OpenCode/Grok to Write the harness `--out` path.
