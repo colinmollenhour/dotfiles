@@ -7,17 +7,17 @@ and the CodeRabbit / off-profile-model bans; they are not repeated here.
 
 ## Participants and allocation (overrides colin-ultra-review "Allocation")
 
-Three baseline participants are **GPT-6.3 Astra high**, **Opus 5.6** and **Gemini 4 Neon**. Opus and Neon use a **hybrid reasoning allocation** by lens (`xhigh` where deep state/failure/cross-file tracing pays off; `high` on `contracts`, `craft`, `merits`, `combined`, and `adjudicate`). Neon runs every slice GPT-6.3 Astra runs, so each of those slices gets three model families. Backup when a primary cannot run: **none** (retry once with the same model; if still down, proceed with the available primaries).
+Three baseline participants are **GPT-6.3 Astra high**, **Opus 5.6** and **Gemini 4 Neon**. Opus and Neon use a **hybrid reasoning allocation** by lens (`xhigh` where deep state/failure/cross-file tracing pays off; `high` on `contracts`, `craft`, `merits`, `combined`, and `adjudicate`). Neon runs only the once-per-run slices (`merits`, `integration`, and `small`'s combined pass), never the per-bucket lenses: it was the slowest participant (about 10 min a slot against 7 for Opus and 4 for GPT, with 20-minute timeouts) and multiplied wall time on large MRs. Backup when a primary cannot run: **none** (retry once with the same model; if still down, proceed with the available primaries).
 
 | Lens | Participants |
 |---|---|
-| `state` / `failure` | Opus 5.6 xhigh + GPT-6.3 Astra high + Gemini 4 Neon xhigh, × each bucket |
-| `contracts` | Opus 5.6 high + GPT-6.3 Astra high + Gemini 4 Neon high, × each bucket |
+| `state` / `failure` | Opus 5.6 xhigh + GPT-6.3 Astra high, × each bucket |
+| `contracts` | Opus 5.6 high + GPT-6.3 Astra high, × each bucket |
 | `craft` | Opus 5.6 high, × each bucket |
 | `merits` | Opus 5.6 high + GPT-6.3 Astra high + Gemini 4 Neon high, once |
 | `integration` (every round) | Opus 5.6 xhigh + GPT-6.3 Astra high + Gemini 4 Neon xhigh |
 
-The baseline thread budget is `10 × buckets` + 3 merits + 3 integration per round, plus adjudication.
+The baseline thread budget is `7 × buckets` + 3 merits + 3 integration per round, plus adjudication.
 Record the planned participant count in `run-summary.json`.
 
 The table above is the `standard` tier. Smaller diffs use colin-ultra-review "Size tier"
@@ -26,7 +26,7 @@ thresholds with these participants:
 | Tier | Discovery | Merits | Integration | Typical threads |
 |---|---|---|---|---|
 | `small` | Opus 5.6 high + GPT-6.3 Astra high + Gemini 4 Neon high, combined-lens | Opus 5.6 high | none | 4 + ≤2 adjudication |
-| `medium` | `standard` grid, one bucket (10) | Opus 5.6 high | Opus 5.6 xhigh + GPT-6.3 Astra high + Gemini 4 Neon xhigh in round 2 only if round 1 confirmed medium+ | 11–14 + adjudication |
+| `medium` | `standard` grid, one bucket (7) | Opus 5.6 high | Opus 5.6 xhigh + GPT-6.3 Astra high + Gemini 4 Neon xhigh in round 2 only if round 1 confirmed medium+ | 8–11 + adjudication |
 
 ## Opt-in comparison models
 
@@ -112,8 +112,8 @@ same as for the OpenCode slots, with the same `plan.json` shape:
 
 | Participant | Lenses | `harness` | `provider_model_id` | `variant` |
 |---|---|---|---|---|
-| Gemini 4 Neon xhigh | `state`, `failure`, `integration` | `agy` | `gemini-4-neon` | `xhigh` |
-| Gemini 4 Neon high | `contracts`, `merits`, `combined` (`small`) | `agy` | `gemini-4-neon` | `high` |
+| Gemini 4 Neon xhigh | `integration` | `agy` | `gemini-4-neon` | `xhigh` |
+| Gemini 4 Neon high | `merits`, `combined` (`small`) | `agy` | `gemini-4-neon` | `high` |
 
 - Leave `agent` unset; it is an OpenCode concept. `mbot-run` runs `agy --mode plan` (read-only) in
   the project dir with the prompt on stdin, and the slot output is agy's final answer.
@@ -125,7 +125,10 @@ same as for the OpenCode slots, with the same `plan.json` shape:
 - If `agy` is missing or not logged in, the slot fails with `agy ERROR: ...` in its meta. Retry
   once, then report Neon as failed. Do not substitute another model.
 - `claude-code/opus` is the parent harness model — never a participant.
-- `"concurrency": 3` (4 max): all slots, and an OpenCode parent, share one server. Wall-clock
+- `"concurrency": 6`: OpenCode slots and an OpenCode parent share one server; `agy` slots run
+  outside it. Raised from 3 on 2026-12-22, when a 10.8k-line MR (8 buckets, 83 slots) took over 3 hours. If
+  slots die with 0-byte output or `TypeError: terminated` at this concurrency, retry them once and
+  record it in `seamus-lessons.md` before lowering the number. Wall-clock
   20 min per slot (`--timeout-ms 1200000`). Use `xai/grok-4.7` for Grok slots. If Grok returns
   empty output or times out, fail over to Opus 5.6 rather than retrying on Grok.
 - `plan.json` `"attach": "http://127.0.0.1:4096"` (the bot serve already in

@@ -140,7 +140,7 @@ git diff --name-status <base>...<head>
 git log --format='%H %s' <base>..<head>
 ```
 
-Primary vs context-only artifacts. Bucket by behavior (~800–1500 changed lines), not only top-level dirs. Embed bucket diff only if ≤1200 lines **and** ≤100KB; else index + tool-driven inspection.
+Primary vs context-only artifacts. Bucket by behavior (~2000–2500 changed lines), not only top-level dirs, and use **at most 6 buckets**: only a diff too large for that (over ~15k lines) gets bigger buckets. Keep tests and fixtures in the bucket of the code they cover; never give them a bucket of their own. Embed bucket diff only if ≤1200 lines **and** ≤100KB; else index + tool-driven inspection. (Set 2026-12-22 from 15 past runs: timeouts did not track bucket size, but a slot reported about 3 candidates whatever its size, so bigger buckets yield fewer per line. Smaller ones multiply slots: at ~800–1500 lines a 10.8k-line MR took 83 slots and over 3 hours.)
 
 ### 4. Report triage
 
