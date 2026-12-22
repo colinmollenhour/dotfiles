@@ -82,7 +82,7 @@ import {
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 
 const HARNESS_FOOTER =
-  "Emit the COMPLETE result as your final assistant message. Do not use the Write tool on the --out path; the harness captures your final message into that file."
+  "Do not spawn subagents. Emit the COMPLETE result as your final assistant message. Do not use the Write tool on the --out path; the harness captures your final message into that file."
 
 const DEFAULT_OPENCODE_CONCURRENCY = 3
 const DEFAULT_GROK_CONCURRENCY = 2
@@ -115,7 +115,7 @@ interface Slot {
   provider_model_id?: string
   harness: "opencode" | "occtl" | "grok" | "agy" | "external" | string
   variant?: string
-  /** OpenCode agent name. GPT slots default by family (sol/astra/terra). */
+  /** OpenCode agent name. Defaults to `general`; pass `colin-mbot-read-only` for read-only tasks. */
   agent?: string
   title?: string
   prompt: string
@@ -1408,7 +1408,9 @@ async function launchSlotInner(
     const agentExplicit = slot.agent !== undefined || Boolean(plan.opencode_agent)
     const agent =
       requestedAgent &&
-      (agentExplicit || opencodeAgentInstalled(requestedAgent, projectDir))
+      (agentExplicit ||
+        requestedAgent === "general" ||
+        opencodeAgentInstalled(requestedAgent, projectDir))
         ? requestedAgent
         : undefined
 

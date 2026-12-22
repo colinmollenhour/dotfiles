@@ -1,6 +1,6 @@
 ---
 name: Sonnet worker for MBOT
-description: Many brain, one task with Claude Sonnet 5
+description: Many brain, one task with Claude Sonnet 5.6
 model: sonnet
 background: true
 isolation: false

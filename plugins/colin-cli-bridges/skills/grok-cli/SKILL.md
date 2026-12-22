@@ -84,8 +84,8 @@ Do not invent model strings; prefer the exact id printed by `grok models`.
 ## Host-Specific Routing
 
 - **Grok CLI host**: prefer the native `spawn_subagent` tool for Grok-family participants (same process family, tool surface, session model). Fall back to this CLI when the subagent tool is unavailable or the profile explicitly requests shell-out.
-- **Any other host** (Claude Code, OpenCode, Pi, Codex, Antigravity): shell out with this CLI for Grok-family models. Do **not** prefer OpenCode `colin-mbot-grok` when `grok` is installed and authenticated — the first-party CLI keeps usage on the xAI plan and avoids OpenRouter/OpenCode routing quirks.
-- **OpenCode host fallback**: only use an OpenCode slot (`colin-mbot-grok` through `mbot-run`) when `grok version` fails or the user/profile explicitly requests OpenCode-routed Grok.
+- **Any other host** (Claude Code, OpenCode, Pi, Codex, Antigravity): shell out with this CLI for Grok-family models. Do **not** prefer OpenCode `xai/grok-4.7` when `grok` is installed and authenticated — the first-party CLI keeps usage on the xAI plan and avoids OpenRouter/OpenCode routing quirks.
+- **OpenCode host fallback**: only use an OpenCode slot (`xai/grok-4.7` through `mbot-run`) when `grok version` fails or the user/profile explicitly requests OpenCode-routed Grok.
 
 ## Efficiency Tips (batch / multi-agent)
 
@@ -103,4 +103,4 @@ Do not invent model strings; prefer the exact id printed by `grok models`.
 - `--always-approve` / `bypassPermissions` is intentional for unattended MBOT/MBOD; do not use it for interactive user-facing sessions without care.
 - Nested subagents (`Agent` / `spawn_subagent` inside the child) can multiply cost. Disable them for simple review/debate prompts.
 - Auth and model availability are local to the machine running `grok`; remote OpenCode attach does not help Grok CLI.
-- Profile prose that says `OpenCode with Grok` / `colin-mbot-grok` still means the OpenCode path. Profile prose that says `Grok`, `Grok CLI`, or `xAI Grok` means this CLI.
+- Profile prose that says `OpenCode with Grok` still means the OpenCode path. Profile prose that says `Grok`, `Grok CLI`, or `xAI Grok` means this CLI.

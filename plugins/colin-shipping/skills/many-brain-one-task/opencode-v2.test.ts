@@ -230,7 +230,7 @@ describe("runOpencodeV2", () => {
         baseUrl: `http://127.0.0.1:${server.port}`,
         model: "openai/gpt-6.2-sol",
         variant: "high",
-        agent: "colin-mbot-gpt-sol",
+        agent: "colin-mbot-read-only",
         prompt: "hello",
         directory: "/tmp",
         timeoutMs: 5000,

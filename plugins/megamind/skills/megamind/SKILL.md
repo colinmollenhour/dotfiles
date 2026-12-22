@@ -15,7 +15,7 @@ When running inside Google Antigravity (AGY), leverage `define_subagent` and `in
 
 ## Non-Negotiables
 
-- For MBOT critiques and reviews and MBOD decisions, pass the default council of Claude Opus 5.5 (`claude-opus-5-5`), GPT-6.3 Astra (`gpt-6.3-astra`), and Gemini 4 Neon (`gemini-4-neon`) to the many-brain-one-task and many-brain-one-decision skills. Honor explicit participant overrides, including `--agents`.
+- For MBOT critiques and reviews and MBOD decisions, pass the default council of Claude Opus 5.6 (`claude-opus-5-6`), GPT-6.3 Astra (`gpt-6.3-astra`), and Gemini 4 Neon (`gemini-4-neon`) to the many-brain-one-task and many-brain-one-decision skills. Honor explicit participant overrides, including `--agents`.
 - No human gates after launch except the post-MBOD human review rule. Do not ask the user to choose between options during the run unless there is no usable task source at all or a required MBOD decision is not unanimous.
 - Artifacts are the source of truth. Write every large plan, critique, review, decision, CI log summary, and blocker to `.tmp/megamind-<slug>/`.
 - Keep the parent/main conversation low-context. Report short status updates and point to files.

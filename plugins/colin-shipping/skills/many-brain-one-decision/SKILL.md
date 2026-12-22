@@ -50,7 +50,7 @@ Exact CLI flags live in sibling MBOT [reference.md](../many-brain-one-task/refer
 **Family** — classify each resolved debater as `claude` | `grok` | `pi` | `other`:
 
 - Opus / Sonnet / Haiku / Fable → `claude`
-- `grok` / `Grok CLI` / `xAI Grok` → `grok`, unless the line says OpenCode / `colin-mbot-grok`
+- `grok` / `Grok CLI` / `xAI Grok` → `grok`, unless the line says OpenCode
 - `pi` / `Pi agent` → `pi`. Use Pi for explicitly requested participants.
 - GPT, GLM, Qwen, Gemini, and the rest → `other`. The default Gemini 4 Neon debater uses an `mbot-run` slot with `harness: "agy"`, `provider_model_id: "gemini-4-neon"` and `variant: "high"`.
 
@@ -59,9 +59,9 @@ Exact CLI flags live in sibling MBOT [reference.md](../many-brain-one-task/refer
 | Family | Claude Code host | OpenCode host |
 |---|---|---|
 | `claude` | Native Agent (`run_in_background: true`) → **botctl prompt** → `claude` CLI | `anthropic` slot (OpenCode with Claude CLI fallback) |
-| `grok` | `grok` CLI (`grok version` once per run) → `colin-mbot-grok` | `mbot-run` slot + `colin-mbot-grok` |
+| `grok` | `grok` CLI (`grok version` once per run) → `mbot-run` OpenCode slot (`xai/grok-4.7`) | `mbot-run` slot (`xai/grok-4.7`, `colin-mbot-read-only`) |
 | `pi` | `pi --print < prompt.md` | `pi --print < prompt.md` (only if `pi` is installed) |
-| `other` | Sibling `mbot-run.ts` | `mbot-run` slot + `colin-mbot-<family>` |
+| `other` | Sibling `mbot-run.ts` | `mbot-run` slot (`colin-mbot-read-only`) |
 
 Grok CLI host: native `spawn_subagent`. Pi host with `pi-fast-subagent`: its `subagent` tool.
 
@@ -72,7 +72,7 @@ Do not drive OpenCode yourself. `mbot-run` speaks HTTP for OpenCode 1 (`/session
 **Launch notes:**
 
 - Prompts and results stay under `.tmp/many-brain-one-decision/<slug>/round-N/` inside the project root.
-- Debate rounds must not spawn nested agents (`--disallowed-tools Agent` / `--no-subagents` where the CLI supports it). The `colin-mbot-*` agents already set `task: deny`, so OpenCode slots need no extra flag.
+- Debate rounds must not spawn nested agents (`--disallowed-tools Agent` / `--no-subagents` where the CLI supports it). Set `agent: "colin-mbot-read-only"` on OpenCode debate slots (it already sets `task: deny` and blocks edits/web access).
 - Unique `--session-id` per parallel `botctl` / Claude debater.
 - Require a parseable `BEGIN_MBOD_JSON` block, or the normal schema-repair path.
 - **OpenCode host:** `launch --detach` then `barrier` — a blocking launch dies with its child `opencode serve` when the 120s bash-tool timeout fires. **Claude Code host:** blocking `launch` is fine.
@@ -88,9 +88,9 @@ Do not drive OpenCode yourself. `mbot-run` speaks HTTP for OpenCode 1 (`/session
   "slots": [
     {
       "slot": "gpt-tech-bro",
-      "planned_model": "openai/gpt-6.2-sol",
-      "provider_model_id": "openai/gpt-6.2-sol",
-      "agent": "colin-mbot-gpt-sol",
+      "planned_model": "openai/gpt-6.3-astra",
+      "provider_model_id": "openai/gpt-6.3-astra",
+      "agent": "colin-mbot-read-only",
       "variant": "high",
       "harness": "opencode",
       "prompt": "gpt-tech-bro.md",
@@ -98,9 +98,9 @@ Do not drive OpenCode yourself. `mbot-run` speaks HTTP for OpenCode 1 (`/session
     },
     {
       "slot": "opus-bean-counter",
-      "planned_model": "anthropic/claude-opus-5-5",
-      "provider_model_id": "anthropic/claude-opus-5-5",
-      "agent": "colin-mbot-opus",
+      "planned_model": "anthropic/claude-opus-5-6",
+      "provider_model_id": "anthropic/claude-opus-5-6",
+      "agent": "colin-mbot-read-only",
       "variant": "high",
       "harness": "anthropic",
       "prompt": "opus-bean-counter.md",
@@ -110,18 +110,18 @@ Do not drive OpenCode yourself. `mbot-run` speaks HTTP for OpenCode 1 (`/session
 }
 ```
 
-`mbot-run` auto-picks an agent only for GPT/OpenAI models. Every other family must set `"agent"` and `"provider_model_id"` on the slot:
+Use `"agent": "colin-mbot-read-only"` on every OpenCode debate slot (`mbot-run` defaults to `general`, which allows edits and web search) and set `"provider_model_id"` explicitly:
 
-| Family | slot `agent` | typical slot `model` |
-|---|---|---|
-| Opus | `colin-mbot-opus` | `anthropic/claude-opus-5-5` |
-| Sonnet | `colin-mbot-sonnet` | `anthropic/claude-sonnet-5` |
-| Fable | `colin-mbot-fable` | `anthropic/claude-fable-5-1` |
-| GPT Sol | `colin-mbot-gpt-sol` | `openai/gpt-6.2-sol` |
-| GPT Astra | `colin-mbot-gpt-astra` | `openai/gpt-6.3-astra` |
-| Grok | `colin-mbot-grok` | `xai/grok-4.7` (provider id is `xai`, not `x-ai`; the agent pins no model, so an unset slot `model` falls through to GPT) |
-| Gemini 4 Neon (when explicitly routed through OpenCode) | `colin-mbot-gemini-neon` | `openrouter/google/gemini-4-neon` |
-| GLM / Qwen / Kimi / Gemini / DeepSeek / MiMo / MiniMax | `colin-mbot-<family>` | resolve from the attach catalog (`/api/model` on OpenCode 2, `/config/providers` on OpenCode 1) |
+| Family | typical slot `model` |
+|---|---|
+| Opus | `anthropic/claude-opus-5-6` |
+| Sonnet | `anthropic/claude-sonnet-5-6` |
+| Fable | `anthropic/claude-fable-5-2` |
+| GPT Sol | `openai/gpt-6.2-sol` |
+| GPT Astra | `openai/gpt-6.3-astra` |
+| Grok | `xai/grok-4.7` (provider id is `xai`, not `x-ai`) |
+| Gemini 4 Neon (when explicitly routed through OpenCode) | `openrouter/google/gemini-4-neon` |
+| GLM / Qwen / Kimi / Gemini / DeepSeek / MiMo / MiniMax | resolve from the attach catalog (`/api/model` on OpenCode 2, `/config/providers` on OpenCode 1) |
 
 Never `--agent build` / `general`, and never omit `"variant"`. Do not use `claude-code/*` models for debater slots — that provider is the parent harness's, not a fan-out target.
 

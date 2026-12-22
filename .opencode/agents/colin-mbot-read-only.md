@@ -1,8 +1,7 @@
 ---
-description: Many brain, one task with MiMo V2.6 Pro - only to be used by the MBOT skill
+description: Read-only MBOT participant (no model pinned; pass model and variant via mbot-run)
 mode: subagent
 hidden: true
-model: openrouter/xiaomi/mimo-v2.6-pro
 permission:
   edit: deny
   task: deny

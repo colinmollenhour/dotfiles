@@ -311,7 +311,7 @@ These are skills under `plugins/<plugin>/skills/<name>/SKILL.md`. Typing `/colin
 
 Both review commands resolve the target the same way. Pass no argument to review the open PR or MR for your current branch. Otherwise the target accepts: a PR or MR URL or number, `last N commits`, `whole repo`, `branch NAME`, or a Git rev spec like `SHA..SHA`.
 
-**`/colin-review [target] [flags]`** — standard single-agent review. Reviews related changes together, validates and deduplicates issues, posts inline comments, and applies the `:Reviewed-By-AI` label. It does not use MBOT or `colin-mbot-*` agents; use `/colin-ultra-review` for multi-model fan-out.
+**`/colin-review [target] [flags]`** — standard single-agent review. Reviews related changes together, validates and deduplicates issues, posts inline comments, and applies the `:Reviewed-By-AI` label. It does not use MBOT or `colin-mbot-read-only`; use `/colin-ultra-review` for multi-model fan-out.
 
 | Flag | Effect |
 |---|---|
@@ -475,7 +475,7 @@ The [default profile](plugins/colin-shipping/skills/many-brain-one-task/defaults
 
 Copy one of the shipped profiles and edit to taste. You can specify:
 
-- **Which models** (e.g. Opus 5.5, GPT 6.2 Sol, Grok 4.7, Kimi K3, MiniMax M3).
+- **Which models** (e.g. Opus 5.6, GPT 6.3 Astra, Grok 4.7, Kimi K3, MiniMax M3).
 - **Which harness** drives each model. See [MBOT host routing](plugins/colin-shipping/skills/many-brain-one-task/SKILL.md#host-harness-routing).
 - **Which provider or route** (e.g. `via OpenCode Zen`, `via Z.ai Coding Plan`, `via OpenRouter`). Prefer coding-plan routes over generic `openrouter/` or `opencode/` when you have entitlements — they are cheaper or uncapped.
 - **Model-specific knobs** (e.g. `"max" thinking`, `"xhigh" variant`).
@@ -495,13 +495,14 @@ Profiles are prose. MBOT reads them naturally and translates them into the right
 - `--profile X` in a prompt forces profile `X.md`.
 - `--dry-run` in a prompt makes MBOT report its execution plan instead of launching anything. Useful for verifying a new profile.
 
-### MBOT subagent registry
+### MBOT OpenCode agent
 
-The `.opencode/agents/colin-mbot-*.md` files register each model as a callable OpenCode subagent (read-only: `edit` and `task` denied; bash limited to git show/diff/log). They are how OpenCode-hosted MBOT runs dispatch to a specific model. You normally do not invoke them directly, but you reference them by short name in profiles and `[agents]` overrides.
+OpenCode slots pass `provider_model_id` and `variant` directly on every turn — there are no per-model `colin-mbot-*` files. Instead, the caller chooses the permission profile:
 
-See the [OpenCode agent definitions](.opencode/agents/) for the exact model IDs, reasoning settings, and permissions.
+- **Default (`general`):** built-in OpenCode agent (allows edits, shell, and web search). `mbot-run` uses `general` when `agent` is omitted.
+- **Read-only (`colin-mbot-read-only`):** [.opencode/agents/colin-mbot-read-only.md](.opencode/agents/colin-mbot-read-only.md) (no pinned model or effort; `edit`/`task`/`webfetch`/`websearch` denied, bash limited to read-only `git`/`rg`/`grep`). Code reviews, critiques, and debates pass `agent: "colin-mbot-read-only"`.
 
-Add your own by dropping a new `colin-mbot-<NAME>.md` into `.opencode/agents/` with `mode: subagent`, the desired `model:`, and the same `permission:` block as the existing files (`edit`/`task` deny, read-only git bash allowlist). Copy it next to the others; `install.sh` installs them to `~/.opencode/agents/`.
+`install.sh` installs `colin-mbot-read-only.md` to `~/.opencode/agents/`.
 
 ## Typical flows
 

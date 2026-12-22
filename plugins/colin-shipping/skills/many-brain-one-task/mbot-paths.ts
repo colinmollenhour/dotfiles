@@ -59,13 +59,10 @@ export function resolvePlanPath(
   return resolve(join(opts.runDir, stripped || p))
 }
 
-/** GPT/OpenAI OpenCode slots use the matching family agent; others leave unset. */
-export function defaultOpencodeAgent(model: string): string | undefined {
-  const m = (model || "").toLowerCase()
-  if (!(m.includes("gpt") || m.includes("openai"))) return undefined
-  if (m.includes("astra")) return "colin-mbot-gpt-astra"
-  if (m.includes("terra")) return "colin-mbot-gpt-terra"
-  return "colin-mbot-gpt-sol"
+/** Default OpenCode agent when the plan omits `agent` / `opencode_agent`.
+ *  Callers needing a read-only sandbox (e.g. code review) pass `colin-mbot-read-only`. */
+export function defaultOpencodeAgent(_model?: string): string {
+  return "general"
 }
 
 export function defaultOpencodeVariant(variant?: string): string | undefined {

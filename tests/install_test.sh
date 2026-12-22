@@ -205,6 +205,8 @@ assert_file_missing "$agents_home/.claude/commands"
 assert_file_missing "$agents_home/.opencode/commands"
 assert_file_missing "$agents_home/.opencode/agents/colin-mbot-opus.md"
 assert_file_missing "$agents_home/.claude/agents/colin-mbot-opus.md"
+assert_files_equal "$ROOT_DIR/.opencode/agents/colin-mbot-read-only.md" \
+  "$agents_home/.opencode/agents/colin-mbot-read-only.md"
 assert_contains "$(<"$agents_home/.agents/skills/colin-review/agents/openai.yaml")" \
   "allow_implicit_invocation: false"
 assert_file_missing "$agents_home/.agents/skills/gh-cli/agents/openai.yaml"
@@ -255,24 +257,32 @@ if [[ "$(stat -c '%z' "$agents_home/.claude/settings.json.bak")" != "$backup_cti
   exit 1
 fi
 
-# Existing opus is refreshed even without --with-opus (presence implies opt-in).
-opus_home="$TEST_ROOT/opus-home"
-mkdir -p "$opus_home/.opencode/agents" "$opus_home/.local/share/colin-dotfiles"
-stale_opus="$opus_home/.opencode/agents/colin-mbot-opus.md"
+# Model-less read-only MBOT agent replaces per-model OpenCode colin-mbot-*.md files.
+mbot_home="$TEST_ROOT/mbot-home"
+mkdir -p "$mbot_home/.opencode/agents" "$mbot_home/.local/share/colin-dotfiles"
+stale_opus="$mbot_home/.opencode/agents/colin-mbot-opus.md"
 printf 'stale opus\n' > "$stale_opus"
 printf '%s\t%s\t%s\n' "$(sha256sum "$stale_opus" | cut -d' ' -f1)" \
   ".opencode/agents/colin-mbot-opus.md" "$stale_opus" \
+  > "$mbot_home/.local/share/colin-dotfiles/manifest"
+output="$(run_install "$mbot_home" --agents --no-input --quiet)"
+assert_file_missing "$stale_opus"
+assert_files_equal "$ROOT_DIR/.opencode/agents/colin-mbot-read-only.md" \
+  "$mbot_home/.opencode/agents/colin-mbot-read-only.md"
+
+# Existing Claude opus is refreshed even without --with-opus (presence implies opt-in).
+opus_home="$TEST_ROOT/opus-home"
+mkdir -p "$opus_home/.claude/agents" "$opus_home/.local/share/colin-dotfiles"
+stale_claude_opus="$opus_home/.claude/agents/colin-mbot-opus.md"
+printf 'stale opus\n' > "$stale_claude_opus"
+printf '%s\t%s\t%s\n' "$(sha256sum "$stale_claude_opus" | cut -d' ' -f1)" \
+  ".claude/agents/colin-mbot-opus.md" "$stale_claude_opus" \
   > "$opus_home/.local/share/colin-dotfiles/manifest"
 output="$(run_install "$opus_home" --agents --no-input --quiet)"
-assert_files_equal "$ROOT_DIR/.opencode/agents/colin-mbot-opus.md" "$stale_opus"
-assert_files_equal "$ROOT_DIR/.opencode/agents/colin-mbot-fable.md" \
-  "$opus_home/.opencode/agents/colin-mbot-fable.md"
-assert_files_equal "$ROOT_DIR/.opencode/agents/colin-mbot-sonnet.md" \
-  "$opus_home/.opencode/agents/colin-mbot-sonnet.md"
+assert_files_equal "$ROOT_DIR/.claude/agents/colin-mbot-opus.md" "$stale_claude_opus"
 
 output="$(run_install "$opus_home" --with-opus --agents --no-input --quiet)"
-assert_files_equal "$ROOT_DIR/.opencode/agents/colin-mbot-opus.md" \
-  "$opus_home/.opencode/agents/colin-mbot-opus.md"
+assert_files_equal "$ROOT_DIR/.claude/agents/colin-mbot-opus.md" "$stale_claude_opus"
 
 # --no-skills supports a clean marketplace install without duplicate skill mirrors.
 no_skills_home="$TEST_ROOT/no-skills-home"

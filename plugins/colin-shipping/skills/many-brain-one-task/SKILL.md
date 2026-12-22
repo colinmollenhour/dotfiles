@@ -45,7 +45,7 @@ Full harness matrices, retry policy, sandbox gotchas, and delivery contracts: [r
    bun "${CLAUDE_SKILL_DIR}/mbot-run.ts" usage --run-dir .tmp/<run-id>
    ```
    Use `launch --detach` then `barrier` for multi-slot or long-running plans on every host. A shell timeout can interrupt a blocking launch before server cleanup. A blocking single-wave launch needs a host Bash timeout longer than its slot budget. `barrier` exits nonzero when any slot failed or the launcher died.
-   Plan knobs: `"concurrency": 3` (default when OpenCode attach is used), `"opencode_mode": "auto"|"attach"|"local"|"skip"`, `"attach": "http://127.0.0.1:4096"` (keeps attach mode). Already-set `OPENCODE_SERVER_HOST` / `OPENCODE_SERVER_PORT` / `OPENCODE_SERVER_PASSWORD` win over that attach URL. GPT OpenCode slots default to `--variant high` and select the agent by model family (Sol uses `colin-mbot-gpt-sol`, Astra uses `colin-mbot-gpt-astra`); **every other OpenCode family must set `"agent"` and `"provider_model_id"` on the slot** (`colin-mbot-opus` + `anthropic/claude-opus-5-5`, `colin-mbot-grok` + `xai/grok-4.7`, …). Prompt/out may be `prompts/x.md` or `.tmp/<id>/prompts/x.md` — do not double-prefix. Further launches **merge** into `plan.json` (they do not clobber prior slots).
+   Plan knobs: `"concurrency": 3` (default when OpenCode attach is used), `"opencode_mode": "auto"|"attach"|"local"|"skip"`, `"attach": "http://127.0.0.1:4096"` (keeps attach mode). Already-set `OPENCODE_SERVER_HOST` / `OPENCODE_SERVER_PORT` / `OPENCODE_SERVER_PASSWORD` win over that attach URL. OpenCode slots default to `--variant high` and `agent: "general"` (edits and web search allowed). Set `"agent": "colin-mbot-read-only"` (or plan-level `"opencode_agent": "colin-mbot-read-only"`) for read-only tasks such as code reviews and critiques. Always set `"provider_model_id"` explicitly on each slot (`anthropic/claude-opus-5-6`, `openai/gpt-6.3-astra`, `xai/grok-4.7`, …). Prompt/out may be `prompts/x.md` or `.tmp/<id>/prompts/x.md` — do not double-prefix. Further launches **merge** into `plan.json` (they do not clobber prior slots).
    Local OpenCode server readiness defaults to 30 seconds; set `"opencode_ready_timeout_ms"` on the plan or a slot when cold starts need longer.
    Direct Grok CLI slots pin `grok-4.7`, allow 20 minutes each by default, and use concurrency 2 when no other harness sets the default. Use `"grok_timeout_ms"` on the plan or `"timeout_ms"` on a slot to override. Omit `barrier --timeout-ms` to let it budget all concurrency waves. If the Grok CLI is unauthenticated, use an OpenCode slot with `xai/grok-4.7` until CLI login is restored.
    Meta records `actual_harness` (`opencode-v1` or `opencode-v2`, never the `occtl` alias), `attach_mode`, `actual_model`, `started_at`, `ended_at`, `wall_ms`, `session_id`, `session_file`, and `cost_usd` (Grok JSON, or the OpenCode session cost). Harvest salvages a timed-out session from its latest assistant message and **must not** overwrite per-slot `ended_at`.
@@ -72,17 +72,17 @@ The `Agent` tool takes `model` (`sonnet` | `opus` | `haiku` | `fable`) and `effo
 
 - **Set `effort` explicitly** (`high` by default per the profile/skill). The harness only honours it when instructions ask for it, and these skills do.
 - **Claude models only.** GPT goes through `codex exec` (or an OpenCode slot), Grok through the `grok` CLI or OpenCode. The `Agent` tool cannot run them.
-- **OpenCode "Agent not found `colin-mbot-*`"** (config defines only `explore`/`general`/`megamind`): do not edit the user's OpenCode config. Rerun the Claude slots as native `Agent` slots and the GPT slots via `codex exec`, and rewrite `results/<slot>.meta.json` (`planned_model` / `actual_model`, `started_at` / `ended_at`) so harvest scores the actual performer. Keep the failed OpenCode metas as `*.failed-opencode.meta.json`.
+- **OpenCode "Agent not found `colin-mbot-read-only`"** (config defines only `explore`/`general`/`megamind`): do not edit the user's OpenCode config. Rerun the Claude slots as native `Agent` slots and the GPT slots via `codex exec`, and rewrite `results/<slot>.meta.json` (`planned_model` / `actual_model`, `started_at` / `ended_at`) so harvest scores the actual performer. Keep the failed OpenCode metas as `*.failed-opencode.meta.json`.
 - Agent-owned delivery applies: the child **Write**s the full body to `results/<slot>.out` and returns ≤500 chars.
 - Record the substitution under run accounting; it is not the planned slot set.
 
 ## Built-in defaults (when no profile)
 
-- Opus @ high effort (Claude host: native Agent / botctl / claude CLI — OpenCode host: `colin-mbot-opus`)  
-- GPT 6.3 Astra via OpenCode @ high (`colin-mbot-gpt-astra`)  
-- Grok @ xhigh (Claude host: `grok` CLI — OpenCode host or missing CLI: `colin-mbot-grok`)  
+- Opus 5.6 @ high effort (Claude host: native Agent / botctl / claude CLI — OpenCode host: `anthropic/claude-opus-5-6`)  
+- GPT 6.3 Astra via OpenCode @ high (`openai/gpt-6.3-astra`)  
+- Grok @ xhigh (Claude host: `grok` CLI — OpenCode host or missing CLI: `xai/grok-4.7`)  
 - Gemini 4 Neon @ high via `agy` (`gemini-4-neon`)
-- Backup: **Muse Ember 1.1 free only** (OpenCode `colin-mbot-free`, `opencode/muse-ember-1.1-free`) — no other experimental models unless the user names them  
+- Backup: **Muse Ember 1.1 free only** (OpenCode `opencode/muse-ember-1.1-free`) — no other experimental models unless the user names them  
 
 ## Delivery contracts (do not mix)
 

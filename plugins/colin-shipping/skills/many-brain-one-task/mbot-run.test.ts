@@ -99,20 +99,11 @@ describe("inferProjectDir", () => {
 })
 
 describe("OpenCode defaults", () => {
-  test("GPT Sol models get colin-mbot-gpt-sol", () => {
-    expect(defaultOpencodeAgent("openai/gpt-6.2-sol")).toBe("colin-mbot-gpt-sol")
-    expect(defaultOpencodeAgent("gpt-6.2-sol")).toBe("colin-mbot-gpt-sol")
-  })
-  test("GPT Astra models get colin-mbot-gpt-astra", () => {
-    expect(defaultOpencodeAgent("openai/gpt-6.3-astra")).toBe("colin-mbot-gpt-astra")
-    expect(defaultOpencodeAgent("gpt-6.3-astra")).toBe("colin-mbot-gpt-astra")
-  })
-  test("GPT Terra models get colin-mbot-gpt-terra", () => {
-    expect(defaultOpencodeAgent("openai/gpt-5.6-terra")).toBe("colin-mbot-gpt-terra")
-  })
-  test("non-GPT models do not guess an agent", () => {
-    expect(defaultOpencodeAgent("opencode/gemini-3.1-pro")).toBeUndefined()
-    expect(defaultOpencodeAgent("grok-4.7")).toBeUndefined()
+  test("defaults to built-in general agent regardless of model", () => {
+    expect(defaultOpencodeAgent("openai/gpt-6.3-astra")).toBe("general")
+    expect(defaultOpencodeAgent("anthropic/claude-opus-5-6")).toBe("general")
+    expect(defaultOpencodeAgent("opencode/gemini-3.1-pro")).toBe("general")
+    expect(defaultOpencodeAgent("grok-4.7")).toBe("general")
   })
   test("variant defaults to high unless blanked", () => {
     expect(defaultOpencodeVariant(undefined)).toBe("high")
@@ -677,7 +668,7 @@ describe("opencode preflight", () => {
             harness,
             planned_model: model,
             provider_model_id: model,
-            agent: "colin-mbot-gpt-sol",
+            agent: "colin-mbot-read-only",
             prompt: "prompts/slot.md",
             out: "results/sol.out",
           },

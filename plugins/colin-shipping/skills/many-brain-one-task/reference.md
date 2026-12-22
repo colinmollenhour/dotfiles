@@ -32,10 +32,10 @@ Print the same resolved participant list in the pre-flight output. Never infer a
 Primary models (only when no profile is selected):
   - Opus (via Claude CLI / native Agent)
   - GPT (via OpenCode)
-  - Grok (via Grok CLI when `grok` is available; otherwise OpenCode `colin-mbot-grok`)
+  - Grok (via Grok CLI when `grok` is available; otherwise OpenCode `xai/grok-4.7`)
   - Gemini 4 Neon (high via `agy`, model `gemini-4-neon`)
 
-Backup model: **Muse Ember 1.1 free** (OpenCode `colin-mbot-free`, `opencode/muse-ember-1.1-free`) only. Add other models only when the user or profile explicitly names them.
+Backup model: **Muse Ember 1.1 free** (OpenCode `opencode/muse-ember-1.1-free`) only. Add other models only when the user or profile explicitly names them.
 
 ## Step 2: Pick the harness for each participant
 
@@ -48,33 +48,38 @@ The host harness (you, the one running this skill right now) limits which models
 | Pi          | `pi` agent requested      | Prefer the `pi-fast-subagent` package `subagent` tool when it is available; otherwise shell out with `pi --print` using the prepared prompt file. See [Pi](#pi). |
 | Pi          | any other model family    | Follow the profile's requested CLI/harness. |
 | Claude Code | Claude (Opus/Sonnet/Haiku) | Native `Agent` tool (preferred) — falls back to **`botctl prompt`** (via `botctl-prompt` skill) or the `claude` CLI. See [Claude](#claude-opus--sonnet--haiku). |
-| Claude Code | Grok                     | `grok` CLI (preferred). OpenCode `colin-mbot-grok` only if `grok` is missing/unauthenticated or the profile forces OpenCode. See [Grok](#grok). |
+| Claude Code | Grok                     | `grok` CLI (preferred). OpenCode `xai/grok-4.7` only if `grok` is missing/unauthenticated or the profile forces OpenCode. See [Grok](#grok). |
 | Claude Code | other non-Claude         | Sibling `mbot-run.ts` (OpenCode slots). Do not hand-roll an OpenCode client.                                |
 | OpenCode    | Claude | Use the [MBOT Anthropic route](SKILL.md#host-harness-routing) unless a harness is explicitly pinned. |
-| OpenCode    | Grok                     | `mbot-run` OpenCode slot, agent `colin-mbot-grok`. `grok` CLI only when the profile pins it (and the CLI is present). See [Grok](#grok). |
-| OpenCode    | other non-Claude         | `mbot-run` OpenCode slots (GPT defaults to `--variant high` and the agent matching the requested model). Do **not** use the OpenCode `task` tool for MBOT — it skips `--out` harvest and timeout salvage. |
+| OpenCode    | Grok                     | `mbot-run` OpenCode slot (`xai/grok-4.7`). `grok` CLI only when the profile pins it (and the CLI is present). See [Grok](#grok). |
+| OpenCode    | other non-Claude         | `mbot-run` OpenCode slots (default `--variant high`, `agent: "general"`; pass `agent: "colin-mbot-read-only"` for read-only tasks). Do **not** use the OpenCode `task` tool for MBOT — it skips `--out` harvest and timeout salvage. |
 | Grok CLI    | Grok                     | Native `spawn_subagent` (preferred) — falls back to the `grok` CLI. See [Grok](#grok). |
 | Grok CLI    | non-Grok                 | Follow the profile's CLI/harness (`claude`, `mbot-run` for OpenCode, `pi`, `codex`, `agy`). |
 | Codex       | OpenAI                   | `codex` CLI native; shell out for everything else.                                                         |
 | Antigravity (agy) | Gemini             | Native `define_subagent` / `invoke_subagent`; shell out for everything else.                              |
 
-For OpenCode slots, use `mbot-run` and select the agent matching the requested family. GPT agents default by model. Examples:
+For OpenCode slots, use `mbot-run` with an explicit `provider_model_id` and `variant` — no per-model agent files are needed. Choose `agent` based on whether the task needs write/web tools:
 
-| Family | slot `agent` | typical slot `model` |
-|---|---|---|
-| Opus | `colin-mbot-opus` | `anthropic/claude-opus-5-5` |
-| Sonnet | `colin-mbot-sonnet` | `anthropic/claude-sonnet-5` |
-| Fable | `colin-mbot-fable` | `anthropic/claude-fable-5-1` |
-| Muse Ember 1.1 free (fallback) | `colin-mbot-free` | `opencode/muse-ember-1.1-free` |
-| Grok | `colin-mbot-grok` | `xai/grok-4.7` (provider id is `xai`, not `x-ai`; the agent pins no model, so an unset slot `model` falls through to GPT) |
-| Gemini 4 Neon (when explicitly routed through OpenCode) | `colin-mbot-gemini-neon` | `openrouter/google/gemini-4-neon` |
-| GLM / Qwen / Kimi / Gemini / DeepSeek / MiMo / MiniMax | `colin-mbot-<family>` | resolve from the attach catalog (`/api/model` on OpenCode 2, `/config/providers` on OpenCode 1) |
+- **Default (`general`):** allows edits, shell, and web search. `mbot-run` uses `general` when `agent` is omitted.
+- **Read-only (`colin-mbot-read-only`):** deny-by-default sandbox (`edit`/`task`/`webfetch`/`websearch` denied; bash allowlisted to read-only `git`/`rg`/`grep`). Use this for code reviews, critiques, and debates.
 
-Check the selected model and agent against the project configuration. Set explicit harness pins in the plan.
+Typical `provider_model_id` values:
+
+| Family | typical slot `model` |
+|---|---|
+| Opus | `anthropic/claude-opus-5-6` |
+| Sonnet | `anthropic/claude-sonnet-5-6` |
+| Fable | `anthropic/claude-fable-5-2` |
+| Muse Ember 1.1 free (fallback) | `opencode/muse-ember-1.1-free` |
+| Grok | `xai/grok-4.7` (provider id is `xai`, not `x-ai`) |
+| Gemini 4 Neon (when explicitly routed through OpenCode) | `openrouter/google/gemini-4-neon` |
+| GLM / Qwen / Kimi / Gemini / DeepSeek / MiMo / MiniMax | resolve from the attach catalog (`/api/model` on OpenCode 2, `/config/providers` on OpenCode 1) |
+
+Check the selected model against the attach catalog. Set explicit harness pins in the plan.
 
 When the user requests `pi`, `Pi`, `Pi agent`, or a profile line like `Pi with current model`, treat that as a Pi-backed participant.
 
-When the user requests `grok`, `Grok`, `Grok CLI`, `xAI Grok`, or a profile line like `Grok CLI with grok-4.7`, treat that as a Grok-CLI-backed participant (not OpenCode) unless the line explicitly says OpenCode / `colin-mbot-grok` — **or** the host is OpenCode, where `colin-mbot-grok` wins, or the `grok` CLI is not installed or authenticated.
+When the user requests `grok`, `Grok`, `Grok CLI`, `xAI Grok`, or a profile line like `Grok CLI with grok-4.7`, treat that as a Grok-CLI-backed participant (not OpenCode) unless the line explicitly says OpenCode — **or** the host is OpenCode, where the OpenCode slot wins, or the `grok` CLI is not installed or authenticated.
 
 
 ### Pi
@@ -263,7 +268,7 @@ spawn_subagent({
 
 Save the returned summary/result under `.tmp/<run-id>/results/<participant>.out`. If `spawn_subagent` is unavailable, fall back to the headless `grok` CLI form below.
 
-**Any other host** — shell out to the `grok` CLI. Do **not** use `colin-mbot-grok` when `grok version` succeeds unless the profile explicitly requests OpenCode-routed Grok.
+**Any other host** — shell out to the `grok` CLI. Do **not** use an OpenCode `xai/grok-4.7` slot when `grok version` succeeds unless the profile explicitly requests OpenCode-routed Grok.
 
 #### Preflight (run once when any participant is Grok-CLI-backed)
 
@@ -271,7 +276,7 @@ Save the returned summary/result under `.tmp/<run-id>/results/<participant>.out`
 grok version            # must exit 0
 ```
 
-Optional: `grok models` when the profile names a non-default model id. Cache success as `GROK_VIA=cli`. If `grok version` fails, set `GROK_VIA=opencode` and use the OpenCode path (`colin-mbot-grok` / `mbot-run`) for Grok participants.
+Optional: `grok models` when the profile names a non-default model id. Cache success as `GROK_VIA=cli`. If `grok version` fails, set `GROK_VIA=opencode` and use the OpenCode path (`xai/grok-4.7` via `mbot-run`) for Grok participants.
 
 #### Headless launch
 
@@ -300,7 +305,7 @@ Guidelines:
 - Map profile effort prose: `"max" thinking` / `xhigh` → `--reasoning-effort max` (alias of `xhigh`); `"high"` → `high`.
 - For pure critique/review/opinion tasks, add `--disallowed-tools Agent` or `--no-subagents` so the child does not spawn nested agents.
 - Treat success as exit `0` **and** non-whitespace stdout. On failure, record stderr and substitute a backup if configured.
-- Profile prose `OpenCode with Grok` / `colin-mbot-grok` still means the OpenCode path. Bare `Grok` / `Grok CLI` means this path.
+- Profile prose `OpenCode with Grok` still means the OpenCode path. Bare `Grok` / `Grok CLI` means this path.
 
 ### Claude (Opus / Sonnet / Fable / Haiku)
 
@@ -340,9 +345,9 @@ If the `Agent` tool is unavailable, fall back to **`botctl prompt`** (preferred)
 ```json
 {
   "slot": "opus-state",
-  "planned_model": "anthropic/claude-opus-5-5",
-  "provider_model_id": "anthropic/claude-opus-5-5",
-  "agent": "colin-mbot-opus",
+  "planned_model": "anthropic/claude-opus-5-6",
+  "provider_model_id": "anthropic/claude-opus-5-6",
+  "agent": "colin-mbot-read-only",
   "variant": "high",
   "harness": "anthropic",
   "prompt": "prompts/opus-state.md",
@@ -460,7 +465,7 @@ Use `--uncommitted` or `--commit <sha>` for a working-tree or single-commit revi
 
 ### agy (Antigravity)
 
-Load the `agy-cli` skill for permissions, long prompts and success checks. On a host other than agy, prefer an `mbot-run` OpenCode slot with `colin-mbot-gemini-neon` or `colin-mbot-gemini-argon`; use agy when the defaults or profile pin it.
+Load the `agy-cli` skill for permissions, long prompts and success checks. On a host other than agy, prefer an `mbot-run` OpenCode slot with `openrouter/google/gemini-4-neon` or `openrouter/google/gemini-4-argon`; use agy when the defaults or profile pin it.
 
 ```bash
 agy --model gemini-4-neon --effort high --mode plan --output-format json --print "PROMPT_HERE" > .tmp/mbot/results/agy.json

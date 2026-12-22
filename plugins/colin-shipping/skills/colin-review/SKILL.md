@@ -42,7 +42,7 @@ Resolve current-branch reviews using the appropriate platform CLI skill.
 Run this as a single standard review in the current agent context. This is a cost boundary, not a suggestion:
 
 - Do **not** load or use the `many-brain-one-task` / MBOT skill
-- Do **not** launch any `colin-mbot-*` subagents
+- Do **not** launch any `colin-mbot-read-only` subagents
 - Do **not** fan out across multiple models or agents
 - If the user names models or agents, tell them that multi-model review is reserved for `/colin-ultra-review` and continue with this single-review workflow unless they ask to switch commands
 - Use `AI reviewer` as the reviewer attribution in summaries and posted comments

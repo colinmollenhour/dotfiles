@@ -7,15 +7,15 @@ and the CodeRabbit / off-profile-model bans; they are not repeated here.
 
 ## Participants and allocation (overrides colin-ultra-review "Allocation")
 
-Three baseline participants are **GPT-6.3 Astra high**, **Opus 5.5** and **Gemini 4 Neon**. Opus and Neon use a **hybrid reasoning allocation** by lens (`xhigh` where deep state/failure/cross-file tracing pays off; `high` on `contracts`, `craft`, `merits`, `combined`, and `adjudicate`). Neon runs every slice GPT-6.3 Astra runs, so each of those slices gets three model families. Backup when a primary cannot run: **none** (retry once with the same model; if still down, proceed with the available primaries).
+Three baseline participants are **GPT-6.3 Astra high**, **Opus 5.6** and **Gemini 4 Neon**. Opus and Neon use a **hybrid reasoning allocation** by lens (`xhigh` where deep state/failure/cross-file tracing pays off; `high` on `contracts`, `craft`, `merits`, `combined`, and `adjudicate`). Neon runs every slice GPT-6.3 Astra runs, so each of those slices gets three model families. Backup when a primary cannot run: **none** (retry once with the same model; if still down, proceed with the available primaries).
 
 | Lens | Participants |
 |---|---|
-| `state` / `failure` | Opus 5.5 xhigh + GPT-6.3 Astra high + Gemini 4 Neon xhigh, × each bucket |
-| `contracts` | Opus 5.5 high + GPT-6.3 Astra high + Gemini 4 Neon high, × each bucket |
-| `craft` | Opus 5.5 high, × each bucket |
-| `merits` | Opus 5.5 high + GPT-6.3 Astra high + Gemini 4 Neon high, once |
-| `integration` (every round) | Opus 5.5 xhigh + GPT-6.3 Astra high + Gemini 4 Neon xhigh |
+| `state` / `failure` | Opus 5.6 xhigh + GPT-6.3 Astra high + Gemini 4 Neon xhigh, × each bucket |
+| `contracts` | Opus 5.6 high + GPT-6.3 Astra high + Gemini 4 Neon high, × each bucket |
+| `craft` | Opus 5.6 high, × each bucket |
+| `merits` | Opus 5.6 high + GPT-6.3 Astra high + Gemini 4 Neon high, once |
+| `integration` (every round) | Opus 5.6 xhigh + GPT-6.3 Astra high + Gemini 4 Neon xhigh |
 
 The baseline thread budget is `10 × buckets` + 3 merits + 3 integration per round, plus adjudication.
 Record the planned participant count in `run-summary.json`.
@@ -25,8 +25,8 @@ thresholds with these participants:
 
 | Tier | Discovery | Merits | Integration | Typical threads |
 |---|---|---|---|---|
-| `small` | Opus 5.5 high + GPT-6.3 Astra high + Gemini 4 Neon high, combined-lens | Opus 5.5 high | none | 4 + ≤2 adjudication |
-| `medium` | `standard` grid, one bucket (10) | Opus 5.5 high | Opus 5.5 xhigh + GPT-6.3 Astra high + Gemini 4 Neon xhigh in round 2 only if round 1 confirmed medium+ | 11–14 + adjudication |
+| `small` | Opus 5.6 high + GPT-6.3 Astra high + Gemini 4 Neon high, combined-lens | Opus 5.6 high | none | 4 + ≤2 adjudication |
+| `medium` | `standard` grid, one bucket (10) | Opus 5.6 high | Opus 5.6 xhigh + GPT-6.3 Astra high + Gemini 4 Neon xhigh in round 2 only if round 1 confirmed medium+ | 11–14 + adjudication |
 
 ## Opt-in comparison models
 
@@ -38,7 +38,7 @@ preserve the choices in the request being resumed.
 
 | Requested model | Duplicate these slices | `model` | `agent` | `variant` |
 |---|---|---|---|---|
-| Fable 5.2 | Opus 5.5 | `anthropic/claude-fable-5-2` | `colin-mbot-fable` | `high` |
+| Fable 5.2 | Opus 5.6 | `anthropic/claude-fable-5-2` | `colin-mbot-read-only` | `high` |
 
 For each requested model, use the same prompt, inputs, and lens as its baseline counterpart in
 every round that runs. Launch each as a separate `mbot-run` slot with its own output. Check each
@@ -61,7 +61,7 @@ everything, and the adversarial pass after them did the real filtering. Once per
 1. `mbot-run candidates`, then cluster by **root cause** (bookkeeping, not a verdict), recording
    which model families raised each cluster.
 2. **Adjudicate across families.** Send Anthropic-only clusters to one GPT-6.3 Astra slot and clusters
-   raised by any GPT or Gemini model to one **Opus 5.5 high** (`colin-mbot-opus`) adjudicator (also use Opus 5.5
+   raised by any GPT or Gemini model to one **Opus 5.6 high** (`colin-mbot-read-only`) adjudicator (also use Opus 5.6
    high if GPT is unavailable). Split batches over ~40 clusters into two slots of the same family.
 3. The adjudicator tries to **refute** each cluster against the source at head. Status is exactly
    `confirmed` | `rejected` (concrete refutation) | `unresolved` (names the missing instrument). A
@@ -83,24 +83,24 @@ The parent is Claude Code (`claude -p`, has the native `Agent` tool) or OpenCode
 session, has `task` and no `Agent`). `--harness claude|opencode` picks it; Claude is the default.
 Check your tool surface — never assume.
 
-- **OpenCode parent (preferred):** every participant, Opus included, is an `mbot-run` slot (a
-  `colin-mbot-*` OpenCode agent, or the `agy` harness for Gemini); no `external` slots. The `task` tool skips `--out` harvest and timeout
+- **OpenCode parent (preferred):** every participant, Opus included, is an `mbot-run` slot (an
+  OpenCode slot using `colin-mbot-read-only`, or the `agy` harness for Gemini); no `external` slots. The `task` tool skips `--out` harvest and timeout
   salvage, so use it only for orchestration chores (indexing, greps), never for a participant.
 - **Claude parent:** Claude native `Agent` cannot run `xhigh` effort. Route all Opus and GPT slots
-  as `mbot-run` OpenCode slots (`colin-mbot-opus-xhigh` for `state` / `failure` / `integration`;
-  `colin-mbot-opus` for `contracts` / `craft` / `merits` / `combined` / `adjudicate`), and Gemini
-  slots as `mbot-run` `agy` slots (see below).
+  as `mbot-run` OpenCode slots with `agent: "colin-mbot-read-only"` (passing `variant: "xhigh"` for
+  `state` / `failure` / `integration`, and `variant: "high"` for `contracts` / `craft` / `merits` /
+  `combined` / `adjudicate`), and Gemini slots as `mbot-run` `agy` slots (see below).
 
 ## OpenCode slots (either harness)
 
 | Participant | Lenses | `model` | `agent` | `variant` |
 |---|---|---|---|---|
-| Opus 5.5 xhigh | `state`, `failure`, `integration` | `anthropic/claude-opus-5-5` | `colin-mbot-opus-xhigh` | `xhigh` |
-| Opus 5.5 high | `contracts`, `craft`, `merits`, `combined` (`small`), `adjudicate` | `anthropic/claude-opus-5-5` | `colin-mbot-opus` | `high` |
-| GPT-6.3 Astra high | all GPT slots | `openai/gpt-6.3-astra` | `colin-mbot-gpt-astra` | `high` |
+| Opus 5.6 xhigh | `state`, `failure`, `integration` | `anthropic/claude-opus-5-6` | `colin-mbot-read-only` | `xhigh` |
+| Opus 5.6 high | `contracts`, `craft`, `merits`, `combined` (`small`), `adjudicate` | `anthropic/claude-opus-5-6` | `colin-mbot-read-only` | `high` |
+| GPT-6.3 Astra high | all GPT slots | `openai/gpt-6.3-astra` | `colin-mbot-read-only` | `high` |
 
-- Always set `model`, `agent`, and `variant`; `mbot-run` auto-picks an agent only for GPT.
-  Never `build` / `general`.
+- Always set `model`, `agent`, and `variant`. `mbot-run` defaults `agent` to `general` (which allows
+  edits and web access), so review slots must pass `colin-mbot-read-only`. Never `build` / `general`.
 - GPT goes through `openai`, not OpenCode Zen.
 
 ## Gemini 4 Neon: `agy` slots, not OpenCode
@@ -127,7 +127,7 @@ same as for the OpenCode slots, with the same `plan.json` shape:
 - `claude-code/opus` is the parent harness model — never a participant.
 - `"concurrency": 3` (4 max): all slots, and an OpenCode parent, share one server. Wall-clock
   20 min per slot (`--timeout-ms 1200000`). Use `xai/grok-4.7` for Grok slots. If Grok returns
-  empty output or times out, fail over to Opus 5.5 rather than retrying on Grok.
+  empty output or times out, fail over to Opus 5.6 rather than retrying on Grok.
 - `plan.json` `"attach": "http://127.0.0.1:4096"` (the bot serve already in
   `OPENCODE_SERVER_HOST`/`PORT`). Never retarget to the personal server (`:4095`,
   `100.110.251.42`, `seamus`). `mbot-run` speaks `/session` on this OpenCode 1 server. Do not shell out to `opencode`.
