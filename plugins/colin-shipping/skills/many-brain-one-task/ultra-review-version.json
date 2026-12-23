@@ -1,5 +1,5 @@
 {
   "product": "Ultra Review",
-  "version": "0.12",
-  "notes": "Buckets are ~2000–2500 changed lines, at most 6, with tests kept beside the code they cover; Seamus reviews drop Gemini from per-bucket lenses and run 6 slots at once."
+  "version": "0.13",
+  "notes": "Changes over 15,000 reviewable lines are declined unless the request says --ignore-size-limit."
 }

@@ -4,12 +4,12 @@ slash: true
 disable-model-invocation: true
 allowed-tools: Read, Write, Glob, Grep, Agent, Bash(gh issue view:*), Bash(gh search:*), Bash(gh issue list:*), Bash(gh pr comment:*), Bash(gh pr diff:*), Bash(gh pr view:*), Bash(gh pr list:*), Bash(gh pr edit:*), Bash(gh api:*), Bash(glab mr view:*), Bash(glab mr diff:*), Bash(glab mr note:*), Bash(glab mr list:*), Bash(glab mr update:*), Bash(glab api:*), Bash(git *), Bash(jq:*), Bash(curl:*), Bash(which *), Bash(mkdir *), Bash(cp *), Bash(wc *), Bash(bun *), Bash(botctl *), Bash(claude *), Bash(grok *), Bash(codex *), Bash(agentsview *), Bash(timeout *), mcp__github_inline_comment__create_inline_comment
 description: Multi-model, repository-aware bug review with focused discovery, evidence validation, and convergence rounds
-argument-hint: "[PR/MR number, URL, or git description] [agents] [--roles=csv] [--re-review] [--max-rounds=N] [--no-post] [--no-summary]"
+argument-hint: "[PR/MR number, URL, or git description] [agents] [--roles=csv] [--re-review] [--ignore-size-limit] [--max-rounds=N] [--no-post] [--no-summary]"
 ---
 
 # Ultra Code Review
 
-Current version: **Ultra Review 0.11**. Identity lives in `many-brain-one-task/ultra-review-version.json` and is frozen by `mbot-run init` into `STATE.json` as `ultra_review`. Use `ultra_review.header` / `ultra_review.label` verbatim on every published comment and on `prepared-summary.md`. Do not invent, omit, or bump the version in the parent session. Bump the JSON when the control plane, roles, validation contract, or publication format changes.
+Current version: **Ultra Review 0.13**. Identity lives in `many-brain-one-task/ultra-review-version.json` and is frozen by `mbot-run init` into `STATE.json` as `ultra_review`. Use `ultra_review.header` / `ultra_review.label` verbatim on every published comment and on `prepared-summary.md`. Do not invent, omit, or bump the version in the parent session. Bump the JSON when the control plane, roles, validation contract, or publication format changes.
 
 Multi-model bug review. Discovery is recall-oriented; an independent evidence pass protects publication precision. **Parent is a thin control plane** — disk under `.tmp/ultra-<id>/` is durable memory.
 
@@ -30,7 +30,7 @@ Resolve `CLAUDE_SKILL_DIR` to the directory containing this `SKILL.md`, whether 
 |---|---|
 | GitLab MR gather | `bun …/glab-cli/mr-context.ts --project G/R --mr N --out-dir .tmp/ultra-N/mr-context` |
 | GitHub PR gather | `bun …/gh-cli/pr-context.ts --repo O/R --pr N --out-dir .tmp/ultra-N/pr-context` |
-| Init run | `bun …/many-brain-one-task/mbot-run.ts init --run-dir .tmp/ultra-N` — prints and freezes `ultra_review` (`label`: `Ultra Review 0.11`) |
+| Init run | `bun …/many-brain-one-task/mbot-run.ts init --run-dir .tmp/ultra-N` — prints and freezes `ultra_review` (`label`: `Ultra Review 0.13`) |
 | Skill version | `bun …/mbot-run.ts version` |
 | Assemble prompts | `bun …/many-brain-one-task/assemble-prompts.ts --append context/bucket.md --out-dir prompts role.md:slot.full.md …` |
 | Build merits | `bun …/many-brain-one-task/build-merits.ts --run-dir .tmp/ultra-N` (joins roles/merits.md + context without auto issue-form) |
@@ -87,6 +87,16 @@ Count **reviewable lines** = added + deleted lines in primary artifacts (`git di
 - Validation, pre-publication gate, summary tables and posting are unchanged in every tier. Skip validation/adjudication when there are no candidates.
 - `--full` or an explicit `--roles` / agent list / `--max-rounds` overrides the tier. A profile may override the tier table's participants but not its thresholds.
 - Record `size_tier`, `reviewable_lines` and any bump reason in the triage line and in `run-summary.json`.
+
+### Size limit (refuse what is too large to review well)
+
+If reviewable lines are **over 15,000** and the request does not carry `--ignore-size-limit`, do not review: launch no slots and write no `plan.json`. Above this, buckets outgrow 2500 lines and findings per line fall.
+
+- Measure the range discovery would cover: the whole change, or on `--re-review` only `last-reviewed-sha...head`.
+- Post one note (with `--no-post`, or outside an MR/PR, tell the user instead) saying the review was declined, giving the count and the limit, asking for the change to be split into smaller stacked MRs/PRs, and naming the override: request the review again with `--ignore-size-limit` (on a Seamus bot, `@seamus ultra --ignore-size-limit`).
+- Do not start its first line with `**AI Ultra Review` and do not add a reviewed label: nothing was reviewed. End your reply with "Posted the size-limit refusal."
+- `--full` and `--roles` do not override the limit, and neither does a profile. Only `--ignore-size-limit` does; never add it yourself. With it, review as usual and record `size_limit_ignored: true` in `run-summary.json`.
+- Checked once, at triage. A resumed run whose `STATE.json` is already past triage carries on.
 
 ### plan.json slots
 
@@ -295,7 +305,7 @@ Post eligible findings inline in severity order, with at most **eight low-severi
 Header on every inline (`<version>` from `STATE.json` `ultra_review.version`, currently `0.11`):
 
 ```text
-> **AI Ultra Review 0.11** · Commit: <sha> · Severity: <…> · Role: <…> · Flagged by: <…>
+> **AI Ultra Review 0.13** · Commit: <sha> · Severity: <…> · Role: <…> · Flagged by: <…>
 ```
 
 Severities: `critical` | `high` | `medium` | `low`. Merits has no severity / no inline.  
