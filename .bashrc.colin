@@ -168,20 +168,16 @@ if [[ -z $SSH_AUTH_SOCK ]] && [[ -f ~/.ssh/.auto-agent ]]; then
     eval $(/usr/bin/ssh-pageant -ra $TEMP/.ssh-pageant)
     [[ $- == *c* ]] || echo "Using PuTTY's Pageant"
   # Use Linux ssh-agent and do not use Gnome Keyring
-  elif [[ -f /usr/bin/ssh-agent ]] && [[ $SSH_AUTH_SOCK != /tmp/ssh-* ]]; then
-    for agent in /tmp/ssh-*/agent.*; do
-      export SSH_AUTH_SOCK=$agent
-      ssh-add -l >/dev/null 2>&1
-      if [[ $? -lt 2 ]]; then
-        [[ $- == *c* ]] || echo "Using already running ssh-agent"
-        break
-      else
-        rm -f $agent
-        unset SSH_AUTH_SOCK
-      fi
-    done
-    if [[ -z "$SSH_AUTH_SOCK" ]]; then
-      eval $(ssh-agent)
+  # Use a fixed socket path so every shell finds the same agent
+  # (OpenSSH 10.1+ no longer puts the default socket in /tmp/ssh-*)
+  elif [[ -f /usr/bin/ssh-agent ]]; then
+    export SSH_AUTH_SOCK=$HOME/.ssh/ssh-agent.sock
+    ssh-add -l >/dev/null 2>&1
+    if [[ $? -lt 2 ]]; then
+      [[ $- == *c* ]] || echo "Using already running ssh-agent"
+    else
+      rm -f "$SSH_AUTH_SOCK"
+      eval $(ssh-agent -a "$SSH_AUTH_SOCK") >/dev/null
       [[ $- == *c* ]] || echo "Starting new ssh-agent"
     fi
   fi
