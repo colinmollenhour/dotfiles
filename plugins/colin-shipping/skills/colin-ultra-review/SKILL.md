@@ -4,12 +4,12 @@ slash: true
 disable-model-invocation: true
 allowed-tools: Read, Write, Glob, Grep, Agent, Bash(gh issue view:*), Bash(gh search:*), Bash(gh issue list:*), Bash(gh pr comment:*), Bash(gh pr diff:*), Bash(gh pr view:*), Bash(gh pr list:*), Bash(gh pr edit:*), Bash(gh api:*), Bash(glab mr view:*), Bash(glab mr diff:*), Bash(glab mr note:*), Bash(glab mr list:*), Bash(glab mr update:*), Bash(glab api:*), Bash(git *), Bash(jq:*), Bash(curl:*), Bash(which *), Bash(mkdir *), Bash(cp *), Bash(wc *), Bash(bun *), Bash(botctl *), Bash(claude *), Bash(grok *), Bash(codex *), Bash(agentsview *), Bash(timeout *), mcp__github_inline_comment__create_inline_comment
 description: Multi-model, repository-aware bug review with focused discovery, evidence validation, and convergence rounds
-argument-hint: "[PR/MR number, URL, or git description] [agents] [--roles=csv] [--re-review] [--ignore-size-limit] [--max-rounds=N] [--no-post] [--no-summary]"
+argument-hint: "[PR/MR number, URL, or git description] [agents] [--roles=csv] [--quick] [--re-review] [--ignore-size-limit] [--max-rounds=N] [--no-post] [--no-summary]"
 ---
 
 # Ultra Code Review
 
-Current version: **Ultra Review 0.13**. Identity lives in `many-brain-one-task/ultra-review-version.json` and is frozen by `mbot-run init` into `STATE.json` as `ultra_review`. Use `ultra_review.header` / `ultra_review.label` verbatim on every published comment and on `prepared-summary.md`. Do not invent, omit, or bump the version in the parent session. Bump the JSON when the control plane, roles, validation contract, or publication format changes.
+Current version: **Ultra Review 0.14**. Identity lives in `many-brain-one-task/ultra-review-version.json` and is frozen by `mbot-run init` into `STATE.json` as `ultra_review`. Use `ultra_review.header` / `ultra_review.label` verbatim on every published comment and on `prepared-summary.md`. Do not invent, omit, or bump the version in the parent session. Bump the JSON when the control plane, roles, validation contract, or publication format changes.
 
 Multi-model bug review. Discovery is recall-oriented; an independent evidence pass protects publication precision. **Parent is a thin control plane** — disk under `.tmp/ultra-<id>/` is durable memory.
 
@@ -30,7 +30,7 @@ Resolve `CLAUDE_SKILL_DIR` to the directory containing this `SKILL.md`, whether 
 |---|---|
 | GitLab MR gather | `bun …/glab-cli/mr-context.ts --project G/R --mr N --out-dir .tmp/ultra-N/mr-context` |
 | GitHub PR gather | `bun …/gh-cli/pr-context.ts --repo O/R --pr N --out-dir .tmp/ultra-N/pr-context` |
-| Init run | `bun …/many-brain-one-task/mbot-run.ts init --run-dir .tmp/ultra-N` — prints and freezes `ultra_review` (`label`: `Ultra Review 0.13`) |
+| Init run | `bun …/many-brain-one-task/mbot-run.ts init --run-dir .tmp/ultra-N` — prints and freezes `ultra_review` (`label`: `Ultra Review 0.14`) |
 | Skill version | `bun …/mbot-run.ts version` |
 | Assemble prompts | `bun …/many-brain-one-task/assemble-prompts.ts --append context/bucket.md --out-dir prompts role.md:slot.full.md …` |
 | Build merits | `bun …/many-brain-one-task/build-merits.ts --run-dir .tmp/ultra-N` (joins roles/merits.md + context without auto issue-form) |
@@ -60,15 +60,20 @@ URL / numeric id / `last N commits` / `branch NAME` / `SHA..SHA` / other git rev
 
 ## Review agents (MBOT)
 
-Task type `code-review`. Profile: user `--profile X`, else `code-review.md`; Seamus hosts prefer `seamus-bot-ultra-review`. Do **not** add experimental models or raise effort to max/xhigh unless asked. Default OpenCode effort **high**. Claude discovery/validation/integration children: effort **high**. Parent stays host default.
+Task type `code-review`. Profile: user `--profile X`, else `code-review.md`; Seamus hosts prefer `seamus-bot-ultra-review`. Do **not** add experimental models unless asked. Parent stays host default.
+
+- **Full mode (default):** Hybrid reasoning allocation matching Seamus — Opus 5.6 runs at `xhigh` on `state`, `failure`, and `integration` and `high` on `contracts`, `craft`, `merits`, `combined`, and `adjudicate`; GPT-6.3 Astra runs at `high`; Gemini 4 Neon runs at `xhigh` on `integration` and `high` on `merits` and `small` combined. If a participant harness cannot pass `xhigh` (for example native Claude `Agent` without OpenCode `mbot-run`), fall back to `high` and record the actual effort.
+- **Quick mode (`--quick`):** Every slot runs at `high` (no `xhigh`).
 
 ### Allocation
 
-- `state` / `contracts` / `failure`: full participants × each bucket  
+In the default 3-family council (Opus 5.6, GPT-6.3 Astra, Gemini 4 Neon), Gemini 4 Neon runs only on the once-per-run slices (`merits`, `integration`, and `small`'s combined pass), never per-bucket lenses, unless the requester explicitly assigns Gemini to per-bucket roles:
+
+- `state` / `contracts` / `failure`: per-bucket participants (default: Opus 5.6 + GPT-6.3 Astra) × each bucket  
 - `craft`: one participant per bucket: the profile's Opus slot, else its first available participant. When a profile that includes Grok gives `craft` to Grok, **cap Grok slots at 8 minutes**. If Grok times out or returns empty output, fail over immediately to Opus rather than retrying on Grok or waiting 20 minutes.
-- `merits`: full participants, **once**, whole-change (no prior review comments in input)  
-- `integration`: full participants, whole-change  
-- Thread budget: `((3 × participants) + 1) × buckets` + merits fan-out + integration fan-out  
+- `merits`: full participants (default: Opus 5.6 + GPT-6.3 Astra + Gemini 4 Neon), **once**, whole-change (no prior review comments in input)  
+- `integration`: full participants (default: Opus 5.6 + GPT-6.3 Astra + Gemini 4 Neon), whole-change  
+- Thread budget (default 3-family council): `7 × buckets` + 3 merits + 3 integration per round, plus cross-family adjudication (`((3 × bucket_participants) + 1) × buckets` + merits + integration when a custom participant list changes the per-bucket count).
 
 A `failure` thread with no scale/cost assessment is incomplete — one retry under MBOT policy.
 
@@ -78,15 +83,35 @@ Count **reviewable lines** = added + deleted lines in primary artifacts (`git di
 
 | Tier | Reviewable lines | Discovery | Merits | Integration | `--max-rounds` |
 |---|---|---|---|---|---|
-| `small` | ≤ 400 | one **combined-lens** thread per participant (state + contracts + failure + craft in one prompt) | one participant | none — the single thread already saw the whole change | 1 |
-| `medium` | 401–800 | full role grid, one bucket | one participant | round 2 only, and only if round 1 confirmed a medium-or-higher issue | 2 |
-| `standard` | > 800, or more than one bucket | Allocation above | Allocation above | Allocation above | 3 (early exit to 1 if round 1 confirms 0 high/critical) |
+| `small` | ≤ 400 | one **combined-lens** thread per participant (state + contracts + failure + craft in one prompt) | one participant (Opus) | none — the single thread already saw the whole change | 1 |
+| `medium` | 401–800 | full role grid, one bucket (`7` default) | one participant (Opus) | round 2 only, and only if round 1 confirmed a medium-or-higher issue | 2 |
+| `standard` | > 800, or more than one bucket | Allocation above (`7 × buckets` default) | Allocation above (`3` default) | Allocation above (`3` default) | 3 (early exit to 1 if round 1 confirms 0 high/critical) |
 
 - Move `small` up to `medium` when the diff touches a migration or schema, an auth/permission check, money, or locking/concurrency. Record the reason.
 - Combined-lens prompt: `assemble-prompts --append roles/contracts.md --append roles/failure.md --append roles/craft.md --append context/bucket.md --out-dir prompts roles/state.md:small.full.md`. It must still carry the `failure` scale/cost requirement, and each candidate names the lens it came from.
 - Validation, pre-publication gate, summary tables and posting are unchanged in every tier. Skip validation/adjudication when there are no candidates.
-- `--full` or an explicit `--roles` / agent list / `--max-rounds` overrides the tier. A profile may override the tier table's participants but not its thresholds.
-- Record `size_tier`, `reviewable_lines` and any bump reason in the triage line and in `run-summary.json`.
+- `--full` or an explicit `--roles` / agent list / `--max-rounds` overrides the tier (and `--full` overrides `--quick`). A profile may override the tier table's participants but not its thresholds.
+- Record `mode` (`full` or `quick`), `size_tier`, `reviewable_lines` and any bump reason in the triage line and in `run-summary.json`.
+
+### Quick mode (`--quick`)
+
+`--quick` cuts Ultra Review to **roughly half the slots, cost, and wall time** while keeping the full Ultra Review pipeline: behavioral bucketing, all role prompts (`roles/*.md`) + `roles/issue-form.md`, `merits`, whole-change `integration` on `standard` diffs, and cross-family adjudication.
+
+- **Effort:** `high` on every slot (no `xhigh`).
+- **Rounds:** `--max-rounds=1` (single discovery + integration + adjudication pass).
+- **Per-bucket discovery (`medium` and `standard`):** Merge the four per-bucket lenses into **two paired-lens prompts** per bucket via `assemble-prompts.ts` (**4 slots/bucket** instead of 7):
+  - `state+contracts`: `assemble-prompts --append roles/contracts.md --append context/bucket.md --out-dir prompts roles/state.md:bN-state-contracts.full.md` → Opus 5.6 `high` + GPT-6.3 Astra `high` (2 slots/bucket)
+  - `failure+craft` (Opus 5.6 `high`): `assemble-prompts --append roles/craft.md --append context/bucket.md --out-dir prompts roles/failure.md:bN-failure-craft.full.md` (1 slot/bucket)
+  - `failure` (GPT-6.3 Astra `high`): `assemble-prompts --append context/bucket.md --out-dir prompts roles/failure.md:bN-failure.full.md` (1 slot/bucket)
+  - Both `failure` prompts must still carry the required scale/cost assessment, and each candidate names the lens it came from.
+
+| Tier (`--quick`) | Discovery | Merits | Integration | Typical threads |
+|---|---|---|---|---|
+| `small` | Opus 5.6 `high` + GPT-6.3 Astra `high`, combined-lens (2) | Opus 5.6 `high` (1) | none | 3 + ≤1 adjudication |
+| `medium` | Quick paired-lens grid, one bucket (4) | Opus 5.6 `high` (1) | none | 5 + ≤2 adjudication |
+| `standard` | Quick paired-lens grid × buckets (`4 × buckets`) | Opus 5.6 `high` (1) | Opus 5.6 `high` + GPT-6.3 Astra `high` + Gemini 4 Neon `high` (3) | `4 × buckets + 4` + adjudication (~18 on 3 buckets vs ~30 full) |
+
+Explicit `--roles`, `[agents]`, or `--max-rounds` override the corresponding `--quick` defaults; `--full` disables `--quick`. Cross-family adjudication still runs whenever candidates exist.
 
 ### Size limit (refuse what is too large to review well)
 
@@ -155,7 +180,7 @@ Primary vs context-only artifacts. Bucket by behavior (~2000–2500 changed line
 ### 4. Report triage
 
 ```text
-Triage: <N primary>, <M context-only>, <L> reviewable lines · Tier: <small|medium|standard> (<bump reason>)
+Triage: <N primary>, <M context-only>, <L> reviewable lines · Mode: <full|quick> · Tier: <small|medium|standard> (<bump reason>)
 Roles / Skipped / Buckets / Rounds / Allocation / Thread budget
 ```
 
@@ -181,8 +206,12 @@ Whole-change `roles/integration.md` + candidate index paths (not embedded blobs)
 
 ### 8. Validate + dedupe
 
-Build the candidate index with `mbot-run candidates` (not an ad-hoc `extract-issues.ts`). Independent validator (prefer a different model than the raiser). Status exactly one of: `confirmed` | `rejected` | `unresolved`.  
-Never reject for single-model or lack of consensus. Do not invent a clustering/dual-validator pipeline unless the user asks — one validator pass is the default. Slot-keyed validator outs; rewrite paths on backup.
+Build the candidate index with `mbot-run candidates` (not an ad-hoc `extract-issues.ts`), then run one **cross-family adversarial adjudication** pass per round (no separate rubber-stamp validator pass):
+
+1. Cluster candidates by **root cause** (bookkeeping, not a verdict), recording which model families raised each cluster.
+2. **Adjudicate across families.** Send Anthropic-only clusters to one GPT-6.3 Astra `high` slot and clusters raised by any GPT or Gemini model to one Opus 5.6 `high` slot (use Opus 5.6 `high` if GPT is unavailable). Split batches over ~40 clusters into two slots of the same family.
+3. The adjudicator tries to **refute** each cluster against the source at head. Status is exactly `confirmed` | `rejected` (concrete refutation) | `unresolved` (names the missing instrument). A severity disagreement is `confirmed` at the corrected severity. Never reject for single-model or lack of consensus. A cluster whose behavior is identical at the base and whose reach the diff does not widen is `rejected`, citing base evidence; one the diff newly exposes stays `confirmed`. For a confirmed `low`, tighten the `fix` to the smallest correction (per `roles/issue-form.md`).
+4. If an adjudicator rejects ≥90% or confirms 100% of a batch of 8+, re-check its medium-and-above verdicts yourself against the source and record each override. Slot-keyed adjudicator outs; rewrite paths on backup; list adjudication slots as auxiliary in run accounting.
 
 **Pre-publication gate** (after dedupe, before summary):
 
@@ -290,7 +319,7 @@ Call out under run accounting:
 - Compactions: total + mid-task counts per model (from agentsview `session get`)
 - Distinct `--out` paths and any clobber/recovery/remap events
 
-`run-summary.json` must also record: `ultra_review` (from `STATE.json`), `scope_verdict`, `size_tier`, `reviewable_lines`, `buckets`, `participants`, `bucket_slots` (`buckets × ((3 × participants) + 1)` in `medium`/`standard`, `participants` in `small`), `merits_slots`, `integration_slots`, `planned_primary_slots`, with retries/timeouts/incomplete/auxiliary slots counted separately so they do not inflate the planned primary total.
+`run-summary.json` must also record: `ultra_review` (from `STATE.json`), `mode` (`"full"` or `"quick"`), `scope_verdict`, `size_tier`, `reviewable_lines`, `buckets`, `participants`, `bucket_slots` (`7 × buckets` in full `medium`/`standard`, `4 × buckets` in `--quick` `medium`/`standard`, `participants` in `small`), `merits_slots`, `integration_slots`, `planned_primary_slots`, with retries/timeouts/incomplete/auxiliary slots counted separately so they do not inflate the planned primary total.
 
 **Scoring hygiene:** exit 124 with a complete `.out` = completed; re-stat before marking incomplete; retry + original both score if both rich; self-duplicates of an already-posted finding affect thread counts only, not Unique/Shared.
 
@@ -302,10 +331,10 @@ Git-diff / `--no-post`: display only.
 No confirmed: single summary comment with `**AI Ultra Review <version>**` header.  
 Post eligible findings inline in severity order, with at most **eight low-severity inline comments**. Verify which comments exist before finalizing the additional findings section.
 
-Header on every inline (`<version>` from `STATE.json` `ultra_review.version`, currently `0.11`):
+Header on every inline (`<version>` from `STATE.json` `ultra_review.version`, currently `0.14`):
 
 ```text
-> **AI Ultra Review 0.13** · Commit: <sha> · Severity: <…> · Role: <…> · Flagged by: <…>
+> **AI Ultra Review 0.14** · Commit: <sha> · Severity: <…> · Role: <…> · Flagged by: <…>
 ```
 
 Severities: `critical` | `high` | `medium` | `low`. Merits has no severity / no inline.  

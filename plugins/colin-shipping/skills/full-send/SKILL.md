@@ -70,7 +70,9 @@ Follow the target repository's commands, fixtures, and environment rules.
 
 ## Independent review
 
-Use `many-brain-one-task` with its `code-review` profile instead of importing
+When combined with `megamind`, Megamind's Phase 8 (`colin-ultra-review --no-post`, or `--quick --no-post` in quick mode) and Phase 10 supersede this lightweight review pass — do not downgrade Megamind's review to a single-pass `code-review`.
+
+Otherwise, use `many-brain-one-task` with its `code-review` profile instead of importing
 Theo's model-specific `sol-loop` or `council`. Honor user-selected participants
 and the helper's host routing. Reviewers are read-only: no edits, pushes,
 hosted comments, merge actions, watches, or nested reviewers.

@@ -84,9 +84,21 @@ class PluginLayoutTest(unittest.TestCase):
 
     def test_megamind_keeps_a_dedicated_agent(self):
         agent = self.plugins['megamind'] / 'agents/megamind.md'
+        skill = self.plugins['megamind'] / 'skills/megamind/SKILL.md'
+        opencode = ROOT / '.opencode/agents/megamind.md'
         self.assertFalse(agent.is_symlink())
         self.assertNotIn('disable-model-invocation', agent.read_text().split('---', 2)[1])
-        self.assertTrue((ROOT / '.opencode/agents/megamind.md').is_file())
+        self.assertTrue(opencode.is_file())
+        # All three Megamind entry points must carry the exact same workflow body
+        # (only YAML frontmatter differs by host) so no harness silently falls back to a stub.
+        agent_body = agent.read_text().split('---', 2)[2]
+        skill_body = skill.read_text().split('---', 2)[2]
+        opencode_body = opencode.read_text().split('---', 2)[2]
+        self.assertEqual(agent_body, skill_body, 'megamind SKILL.md body drifted from agents/megamind.md')
+        self.assertEqual(agent_body, opencode_body, '.opencode/agents/megamind.md body drifted from agents/megamind.md')
+        self.assertIn('## Phase 8: Ultra Review', agent_body)
+        self.assertIn('colin-ultra-review', agent_body)
+        self.assertIn('## Quick Mode (`--quick`)', agent_body)
 
     def test_whiteboard_works_when_copied_on_its_own(self):
         with tempfile.TemporaryDirectory(prefix='whiteboard-plugin-test-') as tmp:

@@ -262,13 +262,13 @@ At a high level, it:
 - Resolves the task source, records repo context, and creates a durable `.tmp/megamind-<slug>/` run directory for plans, critiques, decisions, agent reports, reviews, CI logs, and final delivery notes.
 - Uses MBOT to critique the starting plan, then produces a refined implementation plan. If the plan has unresolved choices, it bundles them into one MBOD decision round, asks for human review only when the MBOD result is not unanimous, and folds the result into `plans/final.md`.
 - Splits implementation into one to three disjoint work packages, creates the feature branch before implementation, launches coding agents, inspects their reports and diffs, runs integration checks, and commits each work package once its checks pass.
-- Runs repository-aware ultra-review discovery across state/lifecycle, contracts/integration, and failure/security; validates every candidate against source evidence; performs whole-change convergence rounds; assigns fix work; and rechecks both the fix delta and final branch state. Megamind's Roborev integration is disabled by default. With `--roborev`, Megamind checks whether the repo is already enrolled, uses the existing daemon integration to review milestone commits, and drains failing reviews before the ultra review and after fix rounds.
+- Runs the `/colin-ultra-review` skill (`--no-post` in default full mode; `--quick --no-post` in quick mode) across behavioral buckets (`state`, `contracts`, `failure`, `craft`, `merits`, and whole-change `integration`) with cross-family adversarial adjudication, assigns fix work, and verifies both the fix delta and post-fix integration state when fix commits are substantial. Megamind's Roborev integration is disabled by default. With `--roborev`, Megamind checks whether the repo is already enrolled, uses the existing daemon integration to review milestone commits, and drains failing reviews before the ultra review and after fix rounds.
 - Runs final local gates, optionally drains remaining Roborev reviews when `--roborev` is active, pushes the branch's milestone commits, and opens or updates a GitHub PR or GitLab MR with artifact links and test results.
 - Launches an educational synthesis sub-agent after the PR/MR exists, validates its claims against Megamind artifacts and diffs, then appends a dense journey/design/architecture/lessons brief to the PR/MR.
 - Monitors CI after the PR/MR exists, fixes minor CI failures autonomously, optionally drains Roborev reviews of CI-fix commits when `--roborev` is active, and stops only when CI is green or a blocker file documents the exact evidence and next action.
 - With `--evidence`, packages the completed run artifacts into a ZIP and attaches it to the PR/MR. Evidence packaging is skipped by default.
 
-Use `megamind` for long-running work where the desired output is not just code, but a completed branch, review item, local gate results, and CI status. Use `--dry-run` to have it write the execution outline without launching agents or changing code, pass `--roborev` to opt into Roborev detection and review drains for an already enrolled repo, include `skip human review` to have it make the best call autonomously after a split MBOD result, or pass `--evidence` to attach the final artifact archive.
+Use `megamind` for long-running work where the desired output is not just code, but a completed branch, review item, local gate results, and CI status. Pass `--quick` (or say `"Activate Megamind quick mode …"`) to run at roughly half the planning and review effort while still executing `/colin-ultra-review --quick --no-post`. Use `--dry-run` to have it write the execution outline without launching agents or changing code, pass `--roborev` to opt into Roborev detection and review drains for an already enrolled repo, include `skip human review` to have it make the best call autonomously after a split MBOD result, or pass `--evidence` to attach the final artifact archive.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/megamind-flow-dark.svg">
@@ -321,20 +321,22 @@ Both review commands resolve the target the same way. Pass no argument to review
 
 In Git-diff mode (when the target is a rev spec rather than a PR or MR) the command always behaves as `--no-post` — nothing is posted, just displayed.
 
-**`/colin-ultra-review [target] [agents] [flags]`** — the heavyweight, repository-aware variant. It runs **3 bug-hunting lenses × N models** per behavioral bucket: `state` (behavior and lifecycle invariants), `contracts` (callers, consumers, schema, and deployment compatibility), and `failure` (errors, concurrency, adversarial input, and security). A whole-change integration pass follows the buckets. Discovery favors candidate recall; an independent source-evidence pass decides what is safe to post. Fresh full-state integration rounds continue until a round finds no new confirmed issue or the configured cap is reached.
+**`/colin-ultra-review [target] [agents] [flags]`** — the heavyweight, repository-aware variant. It runs focused bug-hunting roles per behavioral bucket (`state`, `contracts`, `failure`, and `craft`) plus whole-change `merits` (design worth and scope) and `integration` passes. Discovery favors candidate recall; cross-family adversarial adjudication decides what is safe to post. Fresh full-state integration rounds continue until a round finds no new confirmed issue (with early exit after round 1 when 0 high/critical issues are confirmed) or the configured cap is reached.
 
 | Flag | Effect |
 |---|---|
 | `[agents]` (positional) | Model list for this run. Overrides the shipped MBOT `code-review.md` profile. |
-| `--roles=state,contracts,failure` | Restrict discovery to specific lenses. Default is all three. |
+| `--roles=csv` | Restrict discovery to specific lenses (`state`, `contracts`, `failure`, `craft`, `merits`). Default is all five. |
+| `--quick` | Roughly half the slots, cost, and wall time: paired-lens buckets (`state+contracts`, `failure+craft`, `failure`), 1 `merits` slot, `high` effort everywhere, 1 round, with whole-change `integration` on `standard` diffs and cross-family adjudication preserved. |
 | `--re-review` | Review both the fix delta since the last ultra review and the current full branch state. |
-| `--max-rounds=N` | Cap fresh convergence rounds; default is 3. |
+| `--ignore-size-limit` | Override the 15,000-reviewable-line refusal limit. |
+| `--max-rounds=N` | Cap fresh convergence rounds; default is 3 (1 in `--quick`). |
 | `--no-post` | Display confirmed comments, unresolved candidates, and convergence status before posting. |
 | `--no-summary` | Skip model, role, and round comparison tables. |
 
 ##### How ultra-review fans out across MBOT
 
-Primary files are bucketed by behavior and data flow, targeting roughly 800–1,500 changed lines. Generated files, lockfiles, snapshots, fixtures, and vendored code remain available as context instead of disappearing. Small diffs may be embedded; larger reviews send a compact change index and require reviewers to inspect the exact base/head diff plus unchanged callers and consumers using read-only repository tools.
+Primary files are bucketed by behavior and data flow, targeting roughly 2,000–2,500 changed lines (at most 6 buckets). Generated files, lockfiles, snapshots, fixtures, and vendored code remain available as context instead of disappearing. Small diffs may be embedded; larger reviews send a compact change index and require reviewers to inspect the exact base/head diff plus unchanged callers and consumers using read-only repository tools.
 
 Buckets may run sequentially to bound load. Within a bucket, the three lenses invoke MBOT in parallel, and each MBOT call fans out to N models. Candidate findings then feed a full-participant integration pass and independent validation. Unique findings are retained unless source evidence disproves them.
 

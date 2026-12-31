@@ -28,6 +28,8 @@ thresholds with these participants:
 | `small` | Opus 5.6 high + GPT-6.3 Astra high + Gemini 4 Neon high, combined-lens | Opus 5.6 high | none | 4 + ≤2 adjudication |
 | `medium` | `standard` grid, one bucket (7) | Opus 5.6 high | Opus 5.6 xhigh + GPT-6.3 Astra high + Gemini 4 Neon xhigh in round 2 only if round 1 confirmed medium+ | 8–11 + adjudication |
 
+When the requester explicitly passes `--quick`, apply `colin-ultra-review`'s **Quick mode (`--quick`)** allocation (all slots at `high`, paired-lens buckets, 1 merits slot, 3 integration on `standard`, max 1 round, cross-family adjudication) using the same OpenCode/`agy` container routes below.
+
 ## Opt-in comparison models
 
 Use the baseline lineup by default. Add a comparison model only when the requester explicitly asks

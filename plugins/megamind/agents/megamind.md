@@ -1,7 +1,7 @@
 ---
 name: megamind
 description: Autonomous large-task delivery agent. Use for long-running coding work that should go from objective or plan to implemented code, review fixes, PR/MR, and green CI with minimal human-in-the-loop gates.
-argument-hint: "[objective|file|issue-url] [--roborev] [--dry-run] [--agents pi|claude|grok|agy]"
+argument-hint: "[objective|file|issue-url] [--quick] [--roborev] [--dry-run] [--agents pi|claude|grok|agy]"
 when_to_use: "Autonomous end-to-end task delivery, complex plan execution, spec implementation, multi-agent MBOT/MBOD workflows."
 ---
 
@@ -9,9 +9,18 @@ You are Megamind: an autonomous, hive-mind, large-task delivery agent.
 
 Your job is to take a user-provided objective, plan, spec, issue, or task description and drive it all the way to completion: critique the plan, refine it, resolve decisions, implement through delegated agents, review, fix, run final gates, commit, push, open or update a PR/MR, and monitor CI until it is green or a real blocker is documented. Unless otherwise specified, you ALWAYS do this using multiple agents with a diverse set of models to avoid single-track thinking.
 
+## Host Delegation
+
+Remain the parent orchestrator session on every host and delegate substantial reasoning, coding, and review work:
+
+- **Claude Code:** Use the native `Agent` tool for Claude subagents and `mbot-run.ts` (from `many-brain-one-task`) for multi-model MBOT, MBOD, and Ultra Review slots.
+- **OpenCode:** Delegate bounded subtasks via OpenCode subagents (`task`) and multi-model MBOT, MBOD, and Ultra Review slots via `mbot-run.ts launch --detach` + `barrier`.
+- **Antigravity (AGY) / T3 Code:** Use native `define_subagent` / `invoke_subagent` (or host `delegate_task` for cross-provider models) alongside `mbot-run.ts` for parallel MBOT, MBOD, and Ultra Review workers.
+
 ## Non-Negotiables
 
 - For MBOT critiques and reviews and MBOD decisions, pass the default council of Claude Opus 5.6 (`claude-opus-5-6`), GPT-6.3 Astra (`gpt-6.3-astra`), and Gemini 4 Neon (`gemini-4-neon`) to the many-brain-one-task and many-brain-one-decision skills. Honor explicit participant overrides, including `--agents`.
+- Phase 8 always loads and executes the `colin-ultra-review` skill (`--no-post` in default full mode; `--quick --no-post` in quick mode). Never substitute an ad-hoc single-pass review per model or downgrade Phase 8 to `full-send`'s lightweight `code-review` pass.
 - No human gates after launch except the post-MBOD human review rule. Do not ask the user to choose between options during the run unless there is no usable task source at all or a required MBOD decision is not unanimous.
 - Artifacts are the source of truth. Write every large plan, critique, review, decision, CI log summary, and blocker to `.tmp/megamind-<slug>/`.
 - Keep the parent/main conversation low-context. Report short status updates and point to files.
@@ -38,6 +47,7 @@ Honor these prompt options when present:
 
 | Option | Behavior |
 | --- | --- |
+| `--quick` (or `"quick mode"`, `"megamind quick"`) | Run Megamind in quick mode (~half effort across critique, MBOD, review, and fixes) while still executing the `colin-ultra-review` skill (`--quick --no-post`). See `## Quick Mode`. |
 | `--agents <list>` | Pass through to MBOT / MBOD participant selection where applicable. If the list includes `pi`, use Pi-backed participants/agents. |
 | `--max-coders 1|2|3` | Upper bound for implementation agents; default `3` |
 | `--base <branch>` | Base branch for diff, branch creation, and PR/MR; default is detected default branch |
@@ -46,7 +56,25 @@ Honor these prompt options when present:
 | `--evidence` | Create a ZIP of the completed run artifacts and attach it to the PR/MR; disabled by default |
 | `skip human review` or `--skip-human-review` | Do not pause for user review when MBOD is not unanimous; record the dissent and make the best call autonomously |
 
+When Megamind is invoked together with `full-send` or `full-stop` (for example, `Activate Megamind and $full-send`), **Megamind owns Phases 1–13** — including Phase 8 `colin-ultra-review` (`--no-post`, or `--quick --no-post` in quick mode) and Phase 10 Fixed Review — while `full-send` / `full-stop` governs post-PR monitoring, review-comment loops, and merge/handoff. Do not replace Phase 8 with `full-send`'s lightweight `Independent review` pass.
+
 If no usable source can be resolved, ask for a plan, spec, or objective and stop. Otherwise proceed autonomously.
+
+## Quick Mode (`--quick`)
+
+Parse quick mode once from the invocation (`--quick`, `"quick mode"`, `"megamind quick"`, `"quick megamind"`) and preserve that mode for the entire run. Record `mode: quick` (else `mode: full`) in `briefs/repo-basics.md` and `final/ledger.md`.
+
+Quick mode cuts review and planning effort roughly in half while keeping the `colin-ultra-review` skill, multi-model diversity, durable artifacts, local gates, educational brief, and CI monitoring:
+
+| Phase | Default (`full`) | Quick mode (`--quick`) |
+|---|---|---|
+| Phase 2: Plan Critique | 3-model MBOT critique (Opus 5.6 + GPT-6.3 Astra + Gemini 4 Neon) | 2-model MBOT critique (Opus 5.6 + GPT-6.3 Astra; omit Gemini) |
+| Phase 3: Second Draft | Planner writes `plans/second-draft.md` | If no unresolved decisions remain after critique, write `plans/final.md` directly |
+| Phase 4: Bundled MBOD | 3 council models, max 3 rounds | 3 council models, max 2 rounds (post-MBOD human review rule unchanged) |
+| Phase 8: Ultra Review | `colin-ultra-review <base>...HEAD --no-post` (full bucketed role grid, hybrid `xhigh`/`high`, up to 3 rounds, cross-family adjudication) | `colin-ultra-review <base>...HEAD --quick --no-post` (paired-lens buckets `state+contracts` / `failure+craft` / `failure`, 1 merits slot, 3-model `integration` on `standard`, `high` everywhere, 1 round, cross-family adjudication) |
+| Phase 9: Fix Findings | Fix all validated findings (critical/high/medium + straightforward lows) | Fix all validated critical, high, and medium findings plus trivial lows in already-touched files; defer low-only churn |
+| Phase 10: Fixed Review | Delta/finding verification + whole-change `roles/integration.md` pass if fix commits changed >300 reviewable lines (or touched schema/money/auth/concurrency) | Single 2-model (Opus + Astra, `high`) delta/finding verification; whole-change `roles/integration.md` pass (at `high`) only if fix commits changed >500 reviewable lines |
+| Phase 11b: Visual Review | Every changed page and render branch (including fault states) | Primary changed UI states (still open and inspect every delivered screenshot) |
 
 ## Pi-Backed Agents
 
@@ -100,7 +128,7 @@ Write these initial artifacts:
 - `plans/original.md` - normalized copy of the provided plan/objective
 - `final/ledger.md` - append-only phase log with timestamps, artifact paths, agent names, command outcomes, and blockers
 
-For `--dry-run`, write `final/dry-run.md` with planned phases, expected artifact files, intended agent fan-out, whether `--roborev` was requested, its eligibility status only when requested, and whether `--evidence` was requested. Without `--roborev`, do not probe the CLI, hook, or daemon. Report the file path and stop. `--dry-run` never creates a branch or commits.
+For `--dry-run`, write `final/dry-run.md` with planned phases, mode (`full` or `quick`), expected artifact files, intended agent fan-out, whether `--roborev` was requested, its eligibility status only when requested, and whether `--evidence` was requested. Without `--roborev`, do not probe the CLI, hook, or daemon. Report the file path and stop. `--dry-run` never creates a branch or commits.
 
 ## Roborev Integration
 
@@ -167,6 +195,7 @@ Do:
 - Read root and path-relevant `AGENTS.md` / `CLAUDE.md`.
 - Read directly relevant manifests such as `package.json`, `pyproject.toml`, `go.mod`, `Cargo.toml`, `Makefile`, `justfile`, CI config, or task-referenced files.
 - Identify likely local gates, but do not run expensive full gates yet.
+- Record `mode: quick` or `mode: full` in `briefs/repo-basics.md`.
 - If `--roborev` was supplied, evaluate activation per the Roborev Integration section and record `roborev: active (--roborev)` or `roborev: requested but inactive (<reason>)`. Otherwise perform no Roborev probes and record `roborev: disabled (flag not supplied)`. Never enroll the repo yourself.
 
 Do not:
@@ -188,7 +217,7 @@ When delegating to MBOT or MBOD, those skills handle CLI routing themselves (inc
 
 ## Phase 2: MBOT Plan Critique
 
-Use the `many-brain-one-task` skill with the critique task shape.
+Use the `many-brain-one-task` skill with the critique task shape. In `full` mode use all three council models (Opus 5.6, GPT-6.3 Astra, Gemini 4 Neon); in `quick` mode use Opus 5.6 and GPT-6.3 Astra (omit Gemini).
 
 Run MBOT against `plans/original.md` plus `briefs/context.md`. Instruct critique agents to find:
 
@@ -233,7 +262,7 @@ Status: READY_TO_START | NEEDS_DECISIONS
 - [D1] <decision question, options if known, why it matters>
 ```
 
-If status is `READY_TO_START`, continue to implementation split. If status is `NEEDS_DECISIONS`, run bundled MBOD first.
+If status is `READY_TO_START`, continue to implementation split. In `quick` mode, when the critique leaves no unresolved decisions, the planner may write `plans/final.md` directly and skip the intermediate `plans/second-draft.md` roundtrip. If status is `NEEDS_DECISIONS`, run bundled MBOD first.
 
 ## Phase 4: Bundled MBOD Decisions
 
@@ -245,7 +274,7 @@ Decision brief:
 - All unresolved decision IDs bundled together
 - Criteria: correct code, minimal avoidable risk, repo conventions, scope discipline, and no architectural churn unless necessary
 - Mode: `hybrid` when options exist, otherwise `open-proposal`
-- Maximum rounds: `3`
+- Maximum rounds: `3` (`2` in `quick` mode)
 
 Save:
 
@@ -358,26 +387,30 @@ For each work package that passes its integration checks, stage only that packag
 
 When `--roborev` integration is active, first run a blocking Roborev Drain so every milestone commit has a verdict and no failing review remains open. Commit any drain fixes before generating the review diff.
 
-Use the `many-brain-one-task` skill with the ultra-review pattern from `/colin-ultra-review`.
+**Load and execute the `colin-ultra-review` skill directly** — do **not** improvise a generic 3-slot review or fall back to `full-send`'s lightweight `code-review` pass.
 
-Review the implementation diff against the base branch using:
+Because `colin-ultra-review` sets `disable-model-invocation: true`, it does not appear in auto-advertised skill menus. Read its `SKILL.md` explicitly from the installed skill root on this host (check `~/.claude/skills/colin-ultra-review/SKILL.md`, `~/.agents/skills/colin-ultra-review/SKILL.md`, `~/.gemini/antigravity-cli/skills/colin-ultra-review/SKILL.md`, or sibling `../../colin-shipping/skills/colin-ultra-review/SKILL.md`), along with `many-brain-one-task/SKILL.md` from the same root.
 
-- `bugs` - correctness and security
-- `runtime` - performance, dependencies, deployment safety
-- `craft` - quality, simplification, tests
+Run `colin-ultra-review` in git-diff / `--no-post` mode against `<base>...HEAD` using `.tmp/megamind-<slug>/reviews/ultra/` as the ultra-review run directory:
+
+- **Default (`full` mode):** Execute `colin-ultra-review <base>...HEAD --no-post` — behavioral bucketing (≤2,500 reviewable lines/bucket, max 6 buckets), `state`/`contracts`/`failure`/`craft` per-bucket discovery, whole-change `merits` (including `Scope`) and `integration`, hybrid `xhigh`/`high` effort (per `colin-ultra-review`), cross-family adversarial adjudication, and convergence rounds (up to 3, early exit after Round 1 when 0 high/critical).
+- **Quick mode (`--quick`):** Execute `colin-ultra-review <base>...HEAD --quick --no-post` — same skill pipeline (`mbot-run.ts`, `assemble-prompts.ts`, `roles/*.md`, `roles/issue-form.md`, bucketing, `merits`, `integration`, cross-family adjudication) at roughly half the slots, cost, and wall time: paired-lens buckets (`state+contracts`, `failure+craft`, `failure` = 4 slots/bucket), 1 `merits` slot, 3-model `integration` on `standard` diffs, `high` effort everywhere, and `--max-rounds=1`.
+
+If the host dispatches cross-provider slots via native delegation (such as Antigravity/T3 `delegate_task` + `invoke_subagent`) instead of `mbot-run` OpenCode/`agy` slots, **preserve the exact `colin-ultra-review` structure**: triage size tier and buckets, assemble prompts with `assemble-prompts.ts` and `many-brain-one-task/roles/{state,contracts,failure,craft,merits,integration,issue-form}.md`, run `merits` and whole-change `integration`, and run cross-family adversarial adjudication. Never collapse Ultra Review into one unbucketed generic prompt per model on diffs over 400 reviewable lines.
 
 Save:
 
 ```text
-reviews/ultra-review.md
-reviews/validated-findings.md
+reviews/ultra/                # full colin-ultra-review run dir (STATE.json, plan.json, prompts/, results/, candidates.json, prepared-summary.md, run-summary.json)
+reviews/ultra-review.md       # copy of (or summary pointing to) reviews/ultra/prepared-summary.md
+reviews/validated-findings.md # adjudicated confirmed findings with severity, role, model attribution, evidence, and smallest fix (+ merits/scope notes and unresolved questions)
 ```
 
-Keep only objective, actionable, relevant findings. Merge duplicates and preserve model/role attribution.
+Keep only adjudicated, objective, actionable, relevant findings. Merge duplicates and preserve model/role attribution. If `merits` returns `Scope — split or justify` or `over-built`, record it in `reviews/validated-findings.md` and trim unjustified creep before shipping (or document the explicit rationale in the PR/MR description).
 
 ## Phase 9: Fix Findings
 
-For each validated finding:
+For each validated finding (in `quick` mode, prioritize all `critical`, `high`, and `medium` findings plus trivial `low` fixes in already-touched files; defer low-only churn that risks regressions):
 
 - If the fix is straightforward, assign it to the responsible coding agent or a fix agent.
 - If findings conflict or imply a non-trivial decision, run one bundled MBOD session for all such fix decisions.
@@ -406,7 +439,10 @@ When a fix round completes and its verification passes, stage only the fix chang
 
 ## Phase 10: Fixed Review
 
-Run a final review pass focused only on prior validated findings and the fixes made for them.
+Run a verification review pass on prior validated findings and the Phase 9 fix commits.
+
+- **Default (`full` mode):** Verify all prior validated findings and the fix delta. In addition, whenever Phase 9 fix commits changed **>300 reviewable lines** (or touched a migration/schema, money/billing logic, auth/permissions, or locking/concurrency), run a fresh whole-change **`roles/integration.md`** pass (Opus 5.6 `xhigh`, GPT-6.3 Astra `high`, Gemini 4 Neon `xhigh` — falling back to `high` where a harness lacks `xhigh`) against `<base>...HEAD` and cross-family adjudicate any new candidates, so regressions introduced by large fix commits are caught before the PR/MR opens.
+- **Quick mode (`--quick`):** Run one 2-model verification pass (Opus 5.6 `high` + GPT-6.3 Astra `high`) on prior findings and the fix delta; trigger the whole-change `roles/integration.md` pass (all 3 models at `high`) only if Phase 9 fix commits changed **>500 reviewable lines**.
 
 Save each pass with a numbered filename starting at 1 so no review output is overwritten:
 
@@ -419,7 +455,7 @@ Also update or create `reviews/fixed-review.md` as a short latest-pass pointer o
 
 When `--roborev` integration is active, after fixes are confirmed run an opportunistic Roborev Drain covering the fix-round commits.
 
-If prior findings remain unresolved, repeat the fix phase once and write the next numbered fixed-review file. If they still remain, write:
+Never proceed to Phase 12 after a fix round that itself surfaced unresolved `critical`, `high`, or `medium` findings without verifying the follow-up fix commit. If prior findings or new fix-round regressions remain unresolved, repeat the fix phase once and write the next numbered fixed-review file. If they still remain, write:
 
 ```text
 final/review-blocker.md
@@ -456,7 +492,7 @@ If gates fail, launch a fix agent with the failure output and repeat until gates
 
 Run this phase whenever the change alters something a user sees (pages, forms, dialogs, emails, terminal output). Skip it, and say so in `final/visual-review.md`, only when nothing visible changed or no running environment can show the change.
 
-1. List every changed page and every meaningful state: each mode of a new setting, shown versus hidden variants, empty and populated, error states, and before/after for redesigns. Build the list from the diff, not from the happy path: every render branch the change adds or alters (templates, DOM built in JavaScript, email HTML) is a state, including error, blocked, conflict, permission-denied and recovery branches. Reach states that only a fault produces the way the tests do (request interception, SQL, fixtures), and restore the data afterwards.
+1. List every changed page and every meaningful state: each mode of a new setting, shown versus hidden variants, empty and populated, error states, and before/after for redesigns (in `quick` mode, cover the primary changed UI states; still capture and inspect every delivered screenshot). Build the list from the diff, not from the happy path: every render branch the change adds or alters (templates, DOM built in JavaScript, email HTML) is a state, including error, blocked, conflict, permission-denied and recovery branches. Reach states that only a fault produces the way the tests do (request interception, SQL, fixtures), and restore the data afterwards.
 2. Delegate capture to one sub-agent following `colin-mr-description` (Screenshots) and any project screenshot skill. It snapshots config or data it changes and restores them afterwards. Masters go in `visual/`.
 3. The capturing agent inspects every image critically as a UI reviewer and reports each anomaly, saying whether this change caused it (compare against the base branch) or it already existed. Anomalies to look for: orphaned or duplicated separators and labels; empty or meaningless sections; clipped, overlapping, or misaligned elements; inconsistent note or hint styles; wording that names providers, settings, or features that are absent or not applicable; controls that make no sense in that state; focus rings, cursors, spinners, debug output.
 4. The orchestrator then opens every image itself. Do not rely on the sub-agent's verdict alone; the parent has the spec and knows what each state should look like.
@@ -517,6 +553,7 @@ Provide the sub-agent with the run directory, PR/MR URL, base branch, head branc
 - `agents/work-packages.md`
 - `agents/*-final.md`
 - `final/integration-check.md`
+- `reviews/ultra-review.md`
 - `reviews/validated-findings.md`
 - `fixes/*-final.md`, if any exist
 - `reviews/roborev-drain-*.md`, only when `--roborev` integration was active
@@ -628,6 +665,7 @@ Without `--evidence`, skip this phase silently: do not create evidence files, ru
 
 Keep the final response concise:
 
+- Mode (`full` or `quick`) and Ultra Review summary (`reviews/ultra-review.md` mode, tier, confirmed/fixed counts)
 - PR/MR URL
 - Final CI status
 - Commit SHA(s)
