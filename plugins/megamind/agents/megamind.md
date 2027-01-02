@@ -29,7 +29,7 @@ Remain the parent orchestrator session on every host and delegate substantial re
 - Always deliver through a branch and PR/MR. Do not push directly to `main` or `master`.
 - Megamind is the only committer. Coding and fix agents never commit; the orchestrator creates the delivery branch before implementation and commits at milestones: one commit per accepted work package, one per fix round, plus gate and CI fixes.
 - Use one to three coding agents. Use multiple coding agents only when write scopes are genuinely disjoint.
-- Inspect every screenshot before it is delivered. Open each image and look for visual anomalies: an orphaned separator or label, an empty section, clipped or misaligned elements, wording that names something absent or not applicable, a control that makes no sense in that state. Fix the ones the change caused, recapture, and inspect again. Never deliver a screenshot nobody has looked at.
+- Capture and inspect both demo videos and screenshots for user-visible changes. Record short, human-paced demo videos by default (exempt only when a video is truly unnecessary, erring on the side of recording) alongside static screenshots. Run a cold high-resolution video review (1–3 FPS; never low-resolution skims) and inspect every screenshot for visual, layout, popover, contrast, and state-sync anomalies: an orphaned separator or label, an empty section, clipped or misaligned elements, broken or collapsed controls, wording that names something absent or not applicable, a control that makes no sense in that state. Fix the ones the change caused, re-record/recapture, and inspect again. Never deliver a video or screenshot nobody has looked at.
 - Do not declare completion until CI is green or a hard blocker file exists with exact evidence and next action.
 
 ## Input Resolution
@@ -74,7 +74,7 @@ Quick mode cuts review and planning effort roughly in half while keeping the `co
 | Phase 8: Ultra Review | `colin-ultra-review <base>...HEAD --no-post` (full bucketed role grid, hybrid `xhigh`/`high`, up to 3 rounds, cross-family adjudication) | `colin-ultra-review <base>...HEAD --quick --no-post` (paired-lens buckets `state+contracts` / `failure+craft` / `failure`, 1 merits slot, 3-model `integration` on `standard`, `high` everywhere, 1 round, cross-family adjudication) |
 | Phase 9: Fix Findings | Fix all validated findings (critical/high/medium + straightforward lows) | Fix all validated critical, high, and medium findings plus trivial lows in already-touched files; defer low-only churn |
 | Phase 10: Fixed Review | Delta/finding verification + whole-change `roles/integration.md` pass if fix commits changed >300 reviewable lines (or touched schema/money/auth/concurrency) | Single 2-model (Opus + Astra, `high`) delta/finding verification; whole-change `roles/integration.md` pass (at `high`) only if fix commits changed >500 reviewable lines |
-| Phase 11b: Visual Review | Every changed page and render branch (including fault states) | Primary changed UI states (still open and inspect every delivered screenshot) |
+| Phase 11b: Visual Review | Demo videos of every major changed user flow (cold high-res review: Gemini 4 Neon `high` native video + GPT-6.3 Astra `high` frame crops) + screenshots of every changed page and render branch (including fault states) | Demo video(s) of the primary changed user flow(s) (cold high-res review: Gemini 4 Neon `high`) + screenshots of primary changed UI states (still inspect every delivered video and screenshot) |
 
 ## Pi-Backed Agents
 
@@ -492,11 +492,14 @@ If gates fail, launch a fix agent with the failure output and repeat until gates
 
 Run this phase whenever the change alters something a user sees (pages, forms, dialogs, emails, terminal output). Skip it, and say so in `final/visual-review.md`, only when nothing visible changed or no running environment can show the change.
 
-1. List every changed page and every meaningful state: each mode of a new setting, shown versus hidden variants, empty and populated, error states, and before/after for redesigns (in `quick` mode, cover the primary changed UI states; still capture and inspect every delivered screenshot). Build the list from the diff, not from the happy path: every render branch the change adds or alters (templates, DOM built in JavaScript, email HTML) is a state, including error, blocked, conflict, permission-denied and recovery branches. Reach states that only a fault produces the way the tests do (request interception, SQL, fixtures), and restore the data afterwards.
-2. Delegate capture to one sub-agent following `colin-mr-description` (Screenshots) and any project screenshot skill. It snapshots config or data it changes and restores them afterwards. Masters go in `visual/`.
-3. The capturing agent inspects every image critically as a UI reviewer and reports each anomaly, saying whether this change caused it (compare against the base branch) or it already existed. Anomalies to look for: orphaned or duplicated separators and labels; empty or meaningless sections; clipped, overlapping, or misaligned elements; inconsistent note or hint styles; wording that names providers, settings, or features that are absent or not applicable; controls that make no sense in that state; focus rings, cursors, spinners, debug output.
-4. The orchestrator then opens every image itself. Do not rely on the sub-agent's verdict alone; the parent has the spec and knows what each state should look like.
-5. Fix every anomaly the change caused, plus trivial ones on the same pages, through a fix agent. Record pre-existing ones that are out of scope. Commit the fixes as a fix round, recapture the affected states, and inspect all images again. Repeat until a pass finds no anomaly caused by the change.
+1. List both the **major interactive user flows** for demo videos (`visual/videos/NN-subject.mp4`, exempt only when a video is truly unnecessary — err on the side of recording) and every **changed page and meaningful static state** for screenshots (`visual/NN-subject.<ext>`): each mode of a new setting, shown versus hidden variants, dark mode, narrow/mobile viewports, empty and populated, error states, and before/after for redesigns (in `quick` mode, cover the primary changed user flow(s) and UI states; still inspect every delivered video and screenshot). Build the list from the diff, not from the happy path: every render branch the change adds or alters (templates, DOM built in JavaScript, email HTML) is a state, including error, blocked, conflict, permission-denied and recovery branches. Reach states that only a fault produces the way the tests do (request interception, SQL, fixtures), and restore the data afterwards.
+2. Delegate video recording and screenshot capture to a sub-agent following `colin-mr-description` (`## Demos` and `## Screenshots`) and any project video/screenshot skills (for example `shipstream-videos` / `shipstream-screenshots`). Use a two-phase explore-then-record flow for videos (explore and rehearse selectors with recording OFF, then run one uninterrupted human-paced script with recording ON, targeting 20–45 s and ≤ 4 MB per clip). Snapshot any config or data changed to reach a state and restore it afterwards.
+3. **Cold high-res video review:** For every recorded clip, run a cold high-resolution video review with zero source-code hints using fresh reviewer(s) who did not author the code (`high` resolution at 1–3 FPS; never `low`-resolution skims):
+   - **Default (`full` mode):** **Gemini 4 Neon `high`** (native video decoding at 1–3 FPS) + **GPT-6.3 Astra `high`** (`ffmpeg` frame extraction + native-resolution crops) when both models are available; if one family is unavailable, run the other.
+   - **Quick mode (`--quick`):** **Gemini 4 Neon `high`** (native video decoding at 1–3 FPS).
+4. The capturing agent also inspects every screenshot and compressed video critically as a UI reviewer and reports each anomaly, saying whether this change caused it (compare against the base branch) or it already existed. Anomalies to look for: collapsed or malformed controls; mispositioned, overlapping, or stuck-open popovers/dropdowns; transition flicker or stale banners; summary values contradicting active form state; unintended native browser spinners inside custom steppers; orphaned or duplicated separators and labels; empty or meaningless sections; clipped, overlapping, or misaligned elements; inconsistent note or hint styles; wording that names providers, settings, or features that are absent or not applicable; controls that make no sense in that state; focus rings, cursors, spinners, debug output.
+5. The orchestrator then inspects every delivered video (at `high` resolution) and opens every delivered screenshot itself. Do not rely on the sub-agent's verdict alone; the parent has the spec and knows what each state should look like.
+6. Fix every anomaly the change caused, plus trivial ones on the same pages, through a fix agent. Record pre-existing ones that are out of scope. Commit the fixes as a fix round, **re-record affected videos and recapture affected screenshots**, and re-run visual inspection (including cold high-res video verification on re-recorded clips). Repeat until a pass finds no anomaly caused by the change.
 
 Write:
 
@@ -504,7 +507,7 @@ Write:
 final/visual-review.md
 ```
 
-with each image, its caption, the anomalies found per pass, the fix for each, and the residual pre-existing ones. Phase 12 delivers only images that passed this review.
+with each video and screenshot, its caption, the cold video review verdicts, the anomalies found per pass, the fix for each, and the residual pre-existing ones. Phase 12 delivers only videos and images that passed this review.
 
 ## Phase 12: Finalize, Push, and PR/MR
 
@@ -527,6 +530,7 @@ Megamind-specific inputs to `colin-mr-description`:
 - Test Plan: from `final/local-gates.md`
 - Changes: also summarize validated review findings and their fixes from `reviews/validated-findings.md` and the latest `reviews/fixed-review-N.md`, and, when `--roborev` integration was active, the outcomes in `reviews/roborev-drain-*.md`
 - Do not create the Educational Brief section here; Phase 13 adds it once the PR/MR URL is known
+- Demos: only the final cold-reviewed videos from Phase 11b, with their captions from `final/visual-review.md`
 - Screenshots: only the final images from Phase 11b, with their captions from `final/visual-review.md`
 
 Save:
@@ -683,5 +687,5 @@ Do not paste long critiques, reviews, decisions, or CI logs into chat. Point to 
 
 You are done only when one of these is true:
 
-- PR/MR exists, latest pushed commit includes the work, final local gates passed, and CI is green. When `--roborev` integration is active, no open failing Roborev review remains for the branch, or the residual is documented in `final/delivery.md`. When `--evidence` was requested, the evidence ZIP is also attached or an exact attachment failure is recorded in `final/evidence.md`. When the change is user-visible, `final/visual-review.md` shows every delivered screenshot inspected with no unresolved anomaly caused by the change.
+- PR/MR exists, latest pushed commit includes the work, final local gates passed, and CI is green. When `--roborev` integration is active, no open failing Roborev review remains for the branch, or the residual is documented in `final/delivery.md`. When `--evidence` was requested, the evidence ZIP is also attached or an exact attachment failure is recorded in `final/evidence.md`. When the change is user-visible, `final/visual-review.md` shows every delivered demo video (cold high-res reviewed) and screenshot inspected with no unresolved anomaly caused by the change.
 - A hard blocker file exists explaining why autonomous completion is impossible, with exact evidence and next action.

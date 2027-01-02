@@ -2,14 +2,14 @@
 name: colin-ultra-review
 slash: true
 disable-model-invocation: true
-allowed-tools: Read, Write, Glob, Grep, Agent, Bash(gh issue view:*), Bash(gh search:*), Bash(gh issue list:*), Bash(gh pr comment:*), Bash(gh pr diff:*), Bash(gh pr view:*), Bash(gh pr list:*), Bash(gh pr edit:*), Bash(gh api:*), Bash(glab mr view:*), Bash(glab mr diff:*), Bash(glab mr note:*), Bash(glab mr list:*), Bash(glab mr update:*), Bash(glab api:*), Bash(git *), Bash(jq:*), Bash(curl:*), Bash(which *), Bash(mkdir *), Bash(cp *), Bash(wc *), Bash(bun *), Bash(botctl *), Bash(claude *), Bash(grok *), Bash(codex *), Bash(agentsview *), Bash(timeout *), mcp__github_inline_comment__create_inline_comment
+allowed-tools: Read, Write, Glob, Grep, Agent, Bash(gh issue view:*), Bash(gh search:*), Bash(gh issue list:*), Bash(gh pr comment:*), Bash(gh pr diff:*), Bash(gh pr view:*), Bash(gh pr list:*), Bash(gh pr edit:*), Bash(gh api:*), Bash(glab mr view:*), Bash(glab mr diff:*), Bash(glab mr note:*), Bash(glab mr list:*), Bash(glab mr update:*), Bash(glab api:*), Bash(git *), Bash(jq:*), Bash(curl:*), Bash(file *), Bash(ffmpeg *), Bash(ffprobe *), Bash(which *), Bash(mkdir *), Bash(cp *), Bash(wc *), Bash(bun *), Bash(botctl *), Bash(claude *), Bash(grok *), Bash(codex *), Bash(agentsview *), Bash(timeout *), mcp__github_inline_comment__create_inline_comment
 description: Multi-model, repository-aware bug review with focused discovery, evidence validation, and convergence rounds
 argument-hint: "[PR/MR number, URL, or git description] [agents] [--roles=csv] [--quick] [--re-review] [--ignore-size-limit] [--max-rounds=N] [--no-post] [--no-summary]"
 ---
 
 # Ultra Code Review
 
-Current version: **Ultra Review 0.14**. Identity lives in `many-brain-one-task/ultra-review-version.json` and is frozen by `mbot-run init` into `STATE.json` as `ultra_review`. Use `ultra_review.header` / `ultra_review.label` verbatim on every published comment and on `prepared-summary.md`. Do not invent, omit, or bump the version in the parent session. Bump the JSON when the control plane, roles, validation contract, or publication format changes.
+Current version: **Ultra Review 0.15**. Identity lives in `many-brain-one-task/ultra-review-version.json` and is frozen by `mbot-run init` into `STATE.json` as `ultra_review`. Use `ultra_review.header` / `ultra_review.label` verbatim on every published comment and on `prepared-summary.md`. Do not invent, omit, or bump the version in the parent session. Bump the JSON when the control plane, roles, validation contract, or publication format changes.
 
 Multi-model bug review. Discovery is recall-oriented; an independent evidence pass protects publication precision. **Parent is a thin control plane** — disk under `.tmp/ultra-<id>/` is durable memory.
 
@@ -30,7 +30,7 @@ Resolve `CLAUDE_SKILL_DIR` to the directory containing this `SKILL.md`, whether 
 |---|---|
 | GitLab MR gather | `bun …/glab-cli/mr-context.ts --project G/R --mr N --out-dir .tmp/ultra-N/mr-context` |
 | GitHub PR gather | `bun …/gh-cli/pr-context.ts --repo O/R --pr N --out-dir .tmp/ultra-N/pr-context` |
-| Init run | `bun …/many-brain-one-task/mbot-run.ts init --run-dir .tmp/ultra-N` — prints and freezes `ultra_review` (`label`: `Ultra Review 0.14`) |
+| Init run | `bun …/many-brain-one-task/mbot-run.ts init --run-dir .tmp/ultra-N` — prints and freezes `ultra_review` (`label`: `Ultra Review 0.15`) |
 | Skill version | `bun …/mbot-run.ts version` |
 | Assemble prompts | `bun …/many-brain-one-task/assemble-prompts.ts --append context/bucket.md --out-dir prompts role.md:slot.full.md …` |
 | Build merits | `bun …/many-brain-one-task/build-merits.ts --run-dir .tmp/ultra-N` (joins roles/merits.md + context without auto issue-form) |
@@ -44,7 +44,7 @@ Resolve `CLAUDE_SKILL_DIR` to the directory containing this `SKILL.md`, whether 
 
 OpenCode hard rules: use `mbot-run` (it speaks `/api` on OpenCode 2 and `/session` on OpenCode 1). Empty `.out` after failed meta is **terminal failure**, not a hang. OpenCode host **must** `launch --detach` — a 120s bash timeout on a blocking launch SIGTERMs the process group and kills the child `opencode serve`. Claude Code: blocking launch + Bash `timeout: 1320000`. GPT slots default to `variant: high` and the agent matching the selected model family. Prompt/out paths may be `prompts/x.md` **or** `.tmp/ultra-N/prompts/x.md`; mbot-run de-duplicates — do not join `run_dir` onto an already-prefixed path yourself.
 
-Load **many-brain-one-task** for plan schema, delivery contracts, profiles. Role templates: `many-brain-one-task/roles/{state,contracts,failure,craft,merits,integration}.md`.
+Load **many-brain-one-task** for plan schema, delivery contracts, profiles. Role templates: `many-brain-one-task/roles/{state,contracts,failure,craft,merits,integration,video}.md`.
 
 ## Input resolution
 
@@ -73,7 +73,11 @@ In the default 3-family council (Opus 5.6, GPT-6.3 Astra, Gemini 4 Neon), Gemini
 - `craft`: one participant per bucket: the profile's Opus slot, else its first available participant. When a profile that includes Grok gives `craft` to Grok, **cap Grok slots at 8 minutes**. If Grok times out or returns empty output, fail over immediately to Opus rather than retrying on Grok or waiting 20 minutes.
 - `merits`: full participants (default: Opus 5.6 + GPT-6.3 Astra + Gemini 4 Neon), **once**, whole-change (no prior review comments in input)  
 - `integration`: full participants (default: Opus 5.6 + GPT-6.3 Astra + Gemini 4 Neon), whole-change  
-- Thread budget (default 3-family council): `7 × buckets` + 3 merits + 3 integration per round, plus cross-family adjudication (`((3 × bucket_participants) + 1) × buckets` + merits + integration when a custom participant list changes the per-bucket count).
+- `video` *(conditional — only when the PR/MR already has attached `.mp4`/`.webm` demo videos; **never** record new videos during Ultra Review)*:
+  - **Full mode:** Gemini 4 Neon `high` (native video decoding at 1–3 FPS) + GPT-6.3 Astra `high` (`ffmpeg` frame extraction + native-resolution crops) = 2 slots. If one family is unavailable, run the other.
+  - **Quick mode (`--quick`):** Gemini 4 Neon `high` (1 slot, native video decoding at 1–3 FPS).
+  - Omit `video` (0 slots) when no videos are attached to the PR/MR or in git-diff mode.
+- Thread budget (default 3-family council): `7 × buckets` + 3 merits + 3 integration (+ `video_slots` when videos exist) per round, plus cross-family adjudication (`((3 × bucket_participants) + 1) × buckets` + merits + integration + `video_slots` when a custom participant list changes the per-bucket count).
 
 A `failure` thread with no scale/cost assessment is incomplete — one retry under MBOT policy.
 
@@ -147,6 +151,7 @@ Skip only when genuinely N/A (prose-only → skip state; no interface change →
 - `roles/craft.md` — dead code, duplication, false comments, coverage  
 - `roles/merits.md` — design worth plus scope and proportionality against the linked task; verdict vocabulary: `sound` \| `sound with reservations` \| `questionable` \| `should not land as designed`, plus a `SCOPE:` verdict  
 - `roles/integration.md` — cross-bucket E2E  
+- `roles/video.md` — cold high-res inspection of PR/MR-attached `.mp4`/`.webm` demo videos (conditional; never records new videos; skipped automatically when none are attached)
 
 ## Re-review and convergence
 
@@ -190,9 +195,15 @@ Write under `context/`: instruction files, PR/MR description, prior ultra findin
 
 Write the linked task to `context/task.md` and include it in the merits context: the requirement, acceptance criteria, and any decisions recorded in its comments or replies. Find it in the description, branch name, and commit subjects (ClickUp `DEV-1234` or task URL via `cup task` / `cup comments` / `cup replies`; GitHub or GitLab issue via `gh` / `glab`). When none is linked or it cannot be fetched, record that in `context/task.md` so merits judges scope against the description's stated goal.
 
+**Attached PR/MR videos (download only — never record):** In PR/MR mode, scan the fetched description and comments (`mr.json` / `notes.json` or `pr.json` / `comments.json`) for embedded or linked `.mp4` / `.webm` videos. When present, download each into `.tmp/ultra-N/context/videos/NN-<filename>` without blocking the review if a fetch fails:
+
+- **GitLab:** for project upload paths `/uploads/<secret>/<file>.(mp4|webm)` (relative or full project URL), run inside the repo and fetch using the numeric project ID (`glab api projects/<group>%2F<repo> | jq .id`): `glab api "projects/<numeric-id>/uploads/<secret>/<file>" > .tmp/ultra-N/context/videos/NN-<file>`. Do **not** use `PRIVATE-TOKEN` curl against `/uploads/...` (returns a 302 login redirect; see `glab-cli` reference). Verify each downloaded file is binary video with `file` or `ffprobe`.
+- **GitHub / external direct links:** fetch `user-attachments/assets/...` or direct `.mp4`/`.webm` URLs via `curl -fsSL` (or `gh api` when authentication is needed) and verify binary video with `file` or `ffprobe`.
+- Write `context/videos/manifest.md` listing each downloaded file path, source URL, caption, duration/resolution (from `ffprobe` when installed), and any download errors. If no videos exist or none could be downloaded, omit `video` slots and record `video_slots: 0`.
+
 ### 6. Discovery
 
-For each bucket × role, prompts = role file + bucket index (assemble-prompts). Discovery contract:
+For each bucket × role, prompts = role file + bucket index (assemble-prompts). When `context/videos/manifest.md` contains downloaded clips, also assemble and launch the `video` slot(s) (`roles/video.md` + `context/videos/manifest.md` + changed-files index, omitting prior review comments so inspection stays cold). Discovery contract:
 
 > Scope is behavior introduced/changed by this diff. Inspect unchanged callers/callees/schemas/migrations/tests when needed. Raise only what the diff causes or newly exposes (see the scope gate in `roles/issue-form.md`). Optimize for candidate recall within that scope. Each candidate: agent, role, file+anchor, severity, confidence, invariant, path+trigger, harm, evidence, fix. Size each fix to the finding's severity and exposure (see `roles/issue-form.md`).
 
@@ -319,7 +330,7 @@ Call out under run accounting:
 - Compactions: total + mid-task counts per model (from agentsview `session get`)
 - Distinct `--out` paths and any clobber/recovery/remap events
 
-`run-summary.json` must also record: `ultra_review` (from `STATE.json`), `mode` (`"full"` or `"quick"`), `scope_verdict`, `size_tier`, `reviewable_lines`, `buckets`, `participants`, `bucket_slots` (`7 × buckets` in full `medium`/`standard`, `4 × buckets` in `--quick` `medium`/`standard`, `participants` in `small`), `merits_slots`, `integration_slots`, `planned_primary_slots`, with retries/timeouts/incomplete/auxiliary slots counted separately so they do not inflate the planned primary total.
+`run-summary.json` must also record: `ultra_review` (from `STATE.json`), `mode` (`"full"` or `"quick"`), `scope_verdict`, `size_tier`, `reviewable_lines`, `buckets`, `participants`, `bucket_slots` (`7 × buckets` in full `medium`/`standard`, `4 × buckets` in `--quick` `medium`/`standard`, `participants` in `small`), `merits_slots`, `integration_slots`, `video_slots`, `planned_primary_slots`, with retries/timeouts/incomplete/auxiliary slots counted separately so they do not inflate the planned primary total.
 
 **Scoring hygiene:** exit 124 with a complete `.out` = completed; re-stat before marking incomplete; retry + original both score if both rich; self-duplicates of an already-posted finding affect thread counts only, not Unique/Shared.
 
@@ -331,10 +342,10 @@ Git-diff / `--no-post`: display only.
 No confirmed: single summary comment with `**AI Ultra Review <version>**` header.  
 Post eligible findings inline in severity order, with at most **eight low-severity inline comments**. Verify which comments exist before finalizing the additional findings section.
 
-Header on every inline (`<version>` from `STATE.json` `ultra_review.version`, currently `0.14`):
+Header on every inline (`<version>` from `STATE.json` `ultra_review.version`, currently `0.15`):
 
 ```text
-> **AI Ultra Review 0.14** · Commit: <sha> · Severity: <…> · Role: <…> · Flagged by: <…>
+> **AI Ultra Review 0.15** · Commit: <sha> · Severity: <…> · Role: <…> · Flagged by: <…>
 ```
 
 Severities: `critical` | `high` | `medium` | `low`. Merits has no severity / no inline.  

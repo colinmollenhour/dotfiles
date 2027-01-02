@@ -1,6 +1,6 @@
 ---
 name: colin-mr-description
-description: Write or update the description of a GitHub PR or GitLab MR - summary, why, changes, screenshots of changed UI, exact test plan, AI attribution, and a validated educational brief. Use whenever creating a PR/MR, rewriting its description, or posting a note for new commits on an existing one. Do not use when the user asks for a quick, fast, or simple PR/MR.
+description: Write or update the description of a GitHub PR or GitLab MR - summary, why, changes, demo videos and screenshots of changed UI, exact test plan, AI attribution, and a validated educational brief. Use whenever creating a PR/MR, rewriting its description, or posting a note for new commits on an existing one. Do not use when the user asks for a quick, fast, or simple PR/MR.
 ---
 
 # MR Description
@@ -20,7 +20,7 @@ Collect before writing:
 - Verification commands that actually ran, with outcomes
 - Caller-provided evidence (for example a run directory), which outranks session memory
 - The existing description, when the PR/MR already exists
-- The user-visible pages, screens, or states the diff changes (templates, components, forms, config screens, CLI output), for the screenshots
+- The user-visible pages, screens, or interactive flows the diff changes (templates, components, forms, dialogs, config screens, CLI output), for the demo videos and screenshots
 
 ## Body
 
@@ -35,6 +35,8 @@ Write the body to a file, never an inline HEREDOC.
 
 ## Changes
 
+## Demos
+
 ## Screenshots
 
 ## Test Plan
@@ -48,6 +50,7 @@ Write the body to a file, never an inline HEREDOC.
 - **Summary**: two to four sentences on the outcome. No file inventory.
 - **Why**: the problem or request, with the task/ticket link when one exists.
 - **Changes**: grouped by behavior or component, not by file. Call out anything a reviewer could miss: migrations, config, public API, removed behavior.
+- **Demos**: see below.
 - **Screenshots**: see below.
 - **Test Plan**: exact commands and outcomes (`bun test` - 212 passed). List what was not run and why. Never claim a check that did not run.
 - **Risk and Rollout**: only when there is something real: migrations, flags, deploy order, backwards compatibility, rollback. Otherwise drop the section.
@@ -55,9 +58,21 @@ Write the body to a file, never an inline HEREDOC.
 
 Link only what a reviewer can open: commits, files on the branch, tickets, CI runs, uploaded attachments. Never reference local paths such as `.tmp/`, scratch dirs, or `/home/...`; summarize their content instead.
 
+## Demos
+
+Include short demo videos (`.mp4`) **by default** whenever the change alters something a user sees or interacts with. **Exempt a change only when a video is truly unnecessary** — backend-only, tests, refactors, dependencies, docs wording, a static CSS or copy tweak with zero interaction, or when no running app can show the change. **Err on the side of recording videos**, and **still keep `## Screenshots` as well** (for dark mode, narrow/mobile viewports, fault/empty states, and static comparisons). When skipped for a visible change, omit `## Demos` and explain why in `## Test Plan`.
+
+1. List each major user-facing flow the diff adds or changes. Aim for one focused 20–45 s clip per major feature or workflow (soft ceiling ~60 s); split distinct modes into numbered clips (`NN-subject.mp4`).
+2. Load the project's video skill when it has one (for example `shipstream-videos`) and follow its capture, pacing, compression, and framing rules. Otherwise use a **two-phase explore-then-record** workflow (`agent-browser` or Playwright at 2× density + `ffmpeg` H.264 `yuv420p` `+faststart`, targeting ≤ 4 MB per clip): explore and rehearse auth/selectors with recording OFF, then run one self-contained script with recording ON (zero LLM calls inside the recording window; smooth human-paced cursor glides, visible typing, and clean rest frames). Use sample data only and restore any changed config or data afterwards.
+3. **Inspect every final compressed video at `high` resolution** (1–3 FPS; never rely on `low`-resolution skims for UI checks) before posting. Confirm the opening frame is clean (no login screen or spinner), cursor movement and hover/click feedback are legible, popovers/dropdowns position and dismiss cleanly, controls are unclipped and readable, and summary/state indicators stay in sync. For new features, redesigns, or multi-step flows, prefer a **cold high-res video review** by a fresh reviewer who did not write the code (preferring **Gemini 4 Neon `high`** native video decoding at 1–3 FPS, optionally paired with **GPT-6.3 Astra `high`** native-resolution `ffmpeg` frame crops). When the change caused a defect, fix it before posting (or report it to the caller), then re-record and inspect again. **Never post a video nobody watched.**
+4. Host the videos:
+   - GitLab: upload each `.mp4` via the project uploads endpoint (see `glab-cli` reference) and embed the returned `markdown` (`![Caption](/uploads/<hash>/file.mp4)`), never `full_path`. GitLab renders inline HTML5 `<video>` players automatically.
+   - GitHub: `snip-upload --no-copy --no-random <file.mp4>` when available, or link a hosted attachment; do not commit `.mp4` files to the branch.
+5. Under `## Demos`, put a one-line caption above each player stating what flow it demonstrates. For 3+ clips, keep the primary flow visible and optionally place secondary clips inside `<details><summary>...</summary>...</details>`.
+
 ## Screenshots
 
-Include screenshots by default whenever the change alters something a user sees: a page, screen, form, dialog, email, or terminal output. Skip them only when nothing visible changed (backend-only, tests, refactors, dependencies, docs wording) or when no running app can show the change; then omit the heading, and say in the Test Plan why there are none when the change is visible but could not be captured.
+Still include static screenshots alongside `## Demos` whenever the change alters something a user sees: a page, screen, form, dialog, email, or terminal output — especially dark mode, narrow/mobile viewports, fault/empty states, and static before/after comparisons. Skip them only when nothing visible changed (backend-only, tests, refactors, dependencies, docs wording) or when no running app can show the change; then omit the heading, and say in the Test Plan why there are none when the change is visible but could not be captured.
 
 1. List each changed page and each meaningful state: before/after when the change is a redesign, and every new mode or variant of a setting (for example, a field shown versus hidden). Derive the list from the diff: every render branch it adds or alters is a state, including error, blocked, empty and recovery branches that only a fault reaches. Force those the way the tests do (request interception, SQL, fixtures) instead of skipping them.
 2. Load the project's screenshot skill when it has one (for example `acme-screenshots`) and follow its capture, framing, and format rules. Otherwise capture desktop pages at 1200 px wide, at 2x pixel density when the tool supports it, without global headers or footers, cropped to the subject.
@@ -95,7 +110,8 @@ Update an existing description:
 
 1. Fetch the current body: `gh pr view <N> --json body -q .body`, or `glab mr view <IID> --output json` and read `description`.
 2. Replace only the sections this skill owns, matched by heading. Preserve human-written text and sections added by others. Never append a second copy of a heading.
-3. Compare the description with `git diff <target>...HEAD` and the new commits. The description must always reflect what the branch actually does now: behavior added, removed, or changed, logic, design decisions, config options, scope. Refresh Summary, Changes, Screenshots, and Test Plan whenever any of that moved, deleting text about anything no longer true. Skip the rewrite only for a purely superficial push (typo, formatting, rename, comment, lint, test-only with no behavior change):
+3. Compare the description with `git diff <target>...HEAD` and the new commits. The description must always reflect what the branch actually does now: behavior added, removed, or changed, logic, design decisions, config options, scope. Refresh Summary, Changes, Demos, Screenshots, and Test Plan whenever any of that moved, deleting text about anything no longer true. Skip the rewrite only for a purely superficial push (typo, formatting, rename, comment, lint, test-only with no behavior change):
+   - **Record new demo videos** for any newly added interactive user-visible flows (creating `## Demos` if it was previously omitted), and **re-record existing videos** whenever new commits change a demonstrated flow or fix UI defects shown in an earlier clip. Never leave stale pre-fix demos on an updated PR/MR.
    - **Capture new screenshots** for any user-visible features, pages, dialogs, or states added or newly modified by the update (creating the `## Screenshots` section if it was previously omitted).
    - **Recapture existing screenshots** whenever new commits change a page or state they show, so `## Screenshots` always reflects the **post-update functionality**. Never leave pre-update screenshots or skip screenshots for newly added UI on an update.
    - Revise the brief when architecture, design, or a recorded decision changed materially.

@@ -1,5 +1,5 @@
 {
   "product": "Ultra Review",
-  "version": "0.14",
-  "notes": "Align default allocation and cross-family adjudication with 0.12+ hybrid lineup and add --quick (~half-effort) mode."
+  "version": "0.15",
+  "notes": "Inspect PR/MR-attached demo videos (download only, never record) via cold high-res video review."
 }
